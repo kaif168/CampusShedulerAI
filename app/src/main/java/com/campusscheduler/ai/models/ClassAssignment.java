@@ -24,6 +24,7 @@ public class ClassAssignment implements Serializable {
     private String classroomId;
     private String roomName;
     private String classType;
+    private String batch;
     private int weeklyHours;
     private int credits;
 
@@ -163,4 +164,7 @@ public class ClassAssignment implements Serializable {
     public void setFacultyName(String facultyName) { setTeacherName(facultyName); }
     public String getRoomNumber() { return getRoomName(); }
     public void setRoomNumber(String roomNumber) { setRoomName(roomNumber); }
+
+    public String getBatch() { return batch; }
+    public void setBatch(String batch) { this.batch = batch; }
 }

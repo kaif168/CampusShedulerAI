@@ -28,6 +28,8 @@ public class TimetableSlot implements Serializable {
     private String classType;
     private boolean isLab;
     private boolean published;
+    private String batch;
+    private int duration = 1;
 
     public TimetableSlot() {}
 
@@ -128,4 +130,10 @@ public class TimetableSlot implements Serializable {
 
     public boolean isPublished() { return published; }
     public void setPublished(boolean published) { this.published = published; }
+
+    public String getBatch() { return batch; }
+    public void setBatch(String batch) { this.batch = batch; }
+
+    public int getDuration() { return duration > 0 ? duration : 1; }
+    public void setDuration(int duration) { this.duration = duration; }
 }

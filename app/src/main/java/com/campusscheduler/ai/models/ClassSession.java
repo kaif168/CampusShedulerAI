@@ -35,6 +35,8 @@ public class ClassSession implements Serializable {
 
     private String classType;
     private boolean isLab;
+    private String batch;
+    private int duration = 1;
 
     private String status;
     private String substituteTeacherName;
@@ -298,5 +300,21 @@ public class ClassSession implements Serializable {
 
     public void setSubstituteTeacherName(String substituteTeacherName) {
         this.substituteTeacherName = substituteTeacherName;
+    }
+
+    public String getBatch() {
+        return batch;
+    }
+
+    public void setBatch(String batch) {
+        this.batch = batch;
+    }
+
+    public int getDuration() {
+        return duration > 0 ? duration : 1;
+    }
+
+    public void setDuration(int duration) {
+        this.duration = duration;
     }
 }

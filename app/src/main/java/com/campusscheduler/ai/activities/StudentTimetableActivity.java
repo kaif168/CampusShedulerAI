@@ -25,13 +25,14 @@ import java.util.List;
 
 public class StudentTimetableActivity extends AppCompatActivity {
 
-    private ImageButton btnBack;
+    private ImageButton btnBack, btnExportStudentTimetable;
     private ProgressBar progressBar;
     private TextView tvEmptyState;
     private RecyclerView rvStudentTimetable;
     private GenericAdapter<TimetableSlot> adapter;
     private List<TimetableSlot> slotList = new ArrayList<>();
     private User currentUser;
+    private Timetable loadedTimetable;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -41,11 +42,13 @@ public class StudentTimetableActivity extends AppCompatActivity {
         currentUser = LocalAuthManager.getCurrentLocalUser(this);
 
         btnBack = findViewById(R.id.btnBack);
+        btnExportStudentTimetable = findViewById(R.id.btnExportStudentTimetable);
         progressBar = findViewById(R.id.progressBar);
         tvEmptyState = findViewById(R.id.tvEmptyState);
         rvStudentTimetable = findViewById(R.id.rvStudentTimetable);
 
         if (btnBack != null) btnBack.setOnClickListener(v -> finish());
+        if (btnExportStudentTimetable != null) btnExportStudentTimetable.setOnClickListener(v -> showExportDialog());
 
         if (rvStudentTimetable != null) {
             rvStudentTimetable.setLayoutManager(new LinearLayoutManager(this));
@@ -112,6 +115,7 @@ public class StudentTimetableActivity extends AppCompatActivity {
                                         continue;
                                     }
 
+                                    loadedTimetable = tt;
                                     if (tt.getSlots() != null) {
                                         for (TimetableSlot s : tt.getSlots()) {
                                             if (!userSecNorm.isEmpty()) {
@@ -210,5 +214,42 @@ public class StudentTimetableActivity extends AppCompatActivity {
                     com.campusscheduler.ai.utils.UIUtils.parseTimeToMinutes(b.getStartTime())
             );
         });
+    }
+
+    private void showExportDialog() {
+        if (slotList.isEmpty()) {
+            com.campusscheduler.ai.utils.UIUtils.showToast(this, "No timetable slots available to export.");
+            return;
+        }
+        Timetable tt = loadedTimetable;
+        if (tt == null) {
+            tt = new Timetable();
+            tt.setSemester(extractSemesterNumber(currentUser != null ? currentUser.getSemester() : "7"));
+            tt.setSection(normalizeSection(currentUser != null ? currentUser.getSectionId() : "A"));
+            tt.setCollegeName("HKBK College of Engineering");
+            tt.setDepartmentName("Computer Science & Engineering");
+            tt.setAcademicYear("2026-27");
+            tt.setSlots(new ArrayList<>(slotList));
+        }
+
+        final Timetable finalTt = tt;
+        String[] options = {
+                "Official PDF Document (A4 Landscape)",
+                "Excel Spreadsheet (.xlsx - Full Grid & Data)",
+                "Print Timetable (Android System Print Service)"
+        };
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Export My Timetable")
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        com.campusscheduler.ai.utils.TimetablePdfExporter.exportAndSharePdf(this, finalTt);
+                    } else if (which == 1) {
+                        com.campusscheduler.ai.utils.TimetableExcelExporter.exportAndShareXlsx(this, finalTt);
+                    } else {
+                        com.campusscheduler.ai.utils.TimetablePdfExporter.exportAndPrint(this, finalTt);
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 }

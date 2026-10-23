@@ -54,4 +54,6 @@ public class Gene {
     public String getDay() { return timeSlot != null ? timeSlot.getDayOfWeek() : null; }
     public String getStartTime() { return timeSlot != null ? timeSlot.getStartTime() : null; }
     public String getEndTime() { return timeSlot != null ? timeSlot.getEndTime() : null; }
+    public String getBatch() { return classSession != null ? classSession.getBatch() : null; }
+    public int getDuration() { return classSession != null ? classSession.getDuration() : 1; }
 }

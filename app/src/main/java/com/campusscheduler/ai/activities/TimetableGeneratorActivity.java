@@ -279,7 +279,7 @@ public class TimetableGeneratorActivity extends AppCompatActivity {
                     return;
                 }
                 Timetable tt = buildTimetableFromCurrentState();
-                com.campusscheduler.ai.utils.TimetablePdfExporter.exportAndSharePdf(this, tt);
+                showExportFormatChooser(tt);
             });
         }
 
@@ -293,6 +293,40 @@ public class TimetableGeneratorActivity extends AppCompatActivity {
                 startActivity(intent);
             });
         }
+    }
+
+    private void showExportFormatChooser(Timetable tt) {
+        if (tt == null) return;
+        String[] options = {
+                "Official PDF Document (A4 Landscape)",
+                "Excel Spreadsheet (.xlsx - Grid & Session Details)",
+                "Batch B1 Only (PDF)",
+                "Batch B2 Only (PDF)",
+                "Print Timetable (Android System Print Service)"
+        };
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Export / Download Timetable")
+                .setItems(options, (dialog, which) -> {
+                    switch (which) {
+                        case 0:
+                            com.campusscheduler.ai.utils.TimetablePdfExporter.exportAndSharePdf(this, tt, "ALL");
+                            break;
+                        case 1:
+                            com.campusscheduler.ai.utils.TimetableExcelExporter.exportAndShareXlsx(this, tt, "ALL");
+                            break;
+                        case 2:
+                            com.campusscheduler.ai.utils.TimetablePdfExporter.exportAndSharePdf(this, tt, "B1");
+                            break;
+                        case 3:
+                            com.campusscheduler.ai.utils.TimetablePdfExporter.exportAndSharePdf(this, tt, "B2");
+                            break;
+                        case 4:
+                            com.campusscheduler.ai.utils.TimetablePdfExporter.exportAndPrint(this, tt);
+                            break;
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     // ---------------------------------------------------------
@@ -1480,13 +1514,9 @@ public class TimetableGeneratorActivity extends AppCompatActivity {
                 llTimetableSlotsPreview.addView(slotCard);
             }
 
-            if ("Friday".equalsIgnoreCase(entry.getKey()) || "Saturday".equalsIgnoreCase(entry.getKey())) {
+            if ("Saturday".equalsIgnoreCase(entry.getKey())) {
                 TextView cutoffNotice = new TextView(this);
-                if ("Friday".equalsIgnoreCase(entry.getKey())) {
-                    cutoffNotice.setText("🕌 Friday Cutoff at 12:50 PM — Afternoon prayer & half-day schedule");
-                } else {
-                    cutoffNotice.setText("🗓️ Saturday Schedule — 5 periods ending at 12:50 PM");
-                }
+                cutoffNotice.setText("🗓️ Saturday Schedule — 5 periods ending at 12:50 PM");
                 cutoffNotice.setTextSize(11f);
                 cutoffNotice.setTextColor(0xFF2E7D32);
                 cutoffNotice.setPadding(16, 6, 16, 16);
@@ -2305,6 +2335,9 @@ public class TimetableGeneratorActivity extends AppCompatActivity {
                     gene.getClassType()
             );
 
+            slot.setBatch(gene.getBatch());
+            slot.setDuration(gene.getDuration());
+
             slot.setPublished(true);
 
             slots.add(slot);
@@ -2370,6 +2403,8 @@ public class TimetableGeneratorActivity extends AppCompatActivity {
 
             session.setClassType(gene.getClassType());
             session.setLab("Lab".equalsIgnoreCase(gene.getClassType()));
+            session.setBatch(gene.getBatch());
+            session.setDuration(gene.getDuration());
 
             session.setClassroomId(
                     gene.getRoomId()

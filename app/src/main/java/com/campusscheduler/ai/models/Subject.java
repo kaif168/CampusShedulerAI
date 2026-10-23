@@ -123,4 +123,13 @@ public class Subject implements Serializable {
 
     public boolean isLab() { return isLab; }
     public void setLab(boolean lab) { isLab = lab; }
+
+    private int labDuration = 2;
+    private boolean requiresBatch = false;
+
+    public int getLabDuration() { return isLab ? (labDuration > 0 ? labDuration : 2) : 1; }
+    public void setLabDuration(int labDuration) { this.labDuration = labDuration; }
+
+    public boolean isRequiresBatch() { return requiresBatch; }
+    public void setRequiresBatch(boolean requiresBatch) { this.requiresBatch = requiresBatch; }
 }

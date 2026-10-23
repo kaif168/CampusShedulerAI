@@ -111,6 +111,9 @@ public class ClassAssignmentActivity extends AppCompatActivity {
             holder.setText(R.id.tvSubjectName, subTitle);
 
             String badge = item.getClassType() != null ? item.getClassType() : "Theory";
+            if (item.getBatch() != null && !item.getBatch().trim().isEmpty() && !item.getBatch().equalsIgnoreCase("ALL")) {
+                badge += " • Batch " + item.getBatch();
+            }
             holder.setText(R.id.tvClassTypeBadge, badge);
 
             String teacher = item.getTeacherName() != null ? item.getTeacherName() : "Assigned Faculty";
@@ -481,6 +484,13 @@ public class ClassAssignmentActivity extends AppCompatActivity {
         spClassType.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, cTypes));
         layout.addView(spClassType);
 
+        // 8b. Student Batch Allocation
+        layout.addView(createLabel("Student Batch Allocation:"));
+        Spinner spBatch = new Spinner(this);
+        String[] batchOptions = {"Full Section (All Students)", "Batch B1 (Laboratory)", "Batch B2 (Laboratory)"};
+        spBatch.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, batchOptions));
+        layout.addView(spBatch);
+
         // 9. Classroom / Lab Room
         layout.addView(createLabel("Assigned / Preferred Room:"));
         Spinner spRoom = new Spinner(this);
@@ -521,6 +531,11 @@ public class ClassAssignmentActivity extends AppCompatActivity {
             if ("Lab".equalsIgnoreCase(existing.getClassType())) {
                 spClassType.setSelection(1);
             }
+            if (existing.getBatch() != null) {
+                if ("B1".equalsIgnoreCase(existing.getBatch())) spBatch.setSelection(1);
+                else if ("B2".equalsIgnoreCase(existing.getBatch())) spBatch.setSelection(2);
+                else spBatch.setSelection(0);
+            }
         }
 
         // Auto-update hours and class type when subject changes
@@ -533,8 +548,12 @@ public class ClassAssignmentActivity extends AppCompatActivity {
                     etHours.setText(String.valueOf(hrs));
                     if (s.isLab() || "Lab".equalsIgnoreCase(s.getType())) {
                         spClassType.setSelection(1);
+                        if (spBatch.getSelectedItemPosition() == 0) {
+                            spBatch.setSelection(1); // Default lab to Batch B1
+                        }
                     } else {
                         spClassType.setSelection(0);
+                        spBatch.setSelection(0);
                     }
                 }
             }
@@ -578,6 +597,10 @@ public class ClassAssignmentActivity extends AppCompatActivity {
                 if (weeklyHrs <= 0) weeklyHrs = 4;
 
                 String classType = spClassType.getSelectedItem().toString();
+                String selectedBatch = "ALL";
+                if (spBatch.getSelectedItemPosition() == 1) selectedBatch = "B1";
+                else if (spBatch.getSelectedItemPosition() == 2) selectedBatch = "B2";
+
                 String room = spRoom.getSelectedItem() != null ? spRoom.getSelectedItem().toString() : "Room 101";
 
                 // Lab room suitability validation
@@ -593,15 +616,18 @@ public class ClassAssignmentActivity extends AppCompatActivity {
 
                 // Deterministic Document ID to prevent duplicates
                 String cleanSub = subjectId.replaceAll("[^a-zA-Z0-9]", "");
-                String assignmentDocId = "ASSIGN_" + currentUser.getCollegeId() + "_" + dept.getId() + "_" + sem + "_" + secName + "_" + cleanSub;
+                String batchSuffix = (!"ALL".equalsIgnoreCase(selectedBatch)) ? "_" + selectedBatch : "";
+                String assignmentDocId = "ASSIGN_" + currentUser.getCollegeId() + "_" + dept.getId() + "_" + sem + "_" + secName + "_" + cleanSub + batchSuffix;
 
-                // 1. Prevent duplicate subject assignment to the exact same section
+                // 1. Prevent duplicate subject assignment to the exact same section and batch
                 if (!isEdit) {
                     for (ClassAssignment existingCa : masterAssignmentList) {
+                        String exBatch = existingCa.getBatch() != null ? existingCa.getBatch() : "ALL";
                         if (existingCa.getSemester() == sem
                                 && secName.equalsIgnoreCase(ClassAssignment.normalizeSection(existingCa.getSectionName()))
-                                && subjectId.equalsIgnoreCase(existingCa.getSubjectId())) {
-                            UIUtils.showAlert(this, "Duplicate Assignment", "Subject '" + subjectName + "' is already assigned to Section " + secName + " in Semester " + sem + ".");
+                                && subjectId.equalsIgnoreCase(existingCa.getSubjectId())
+                                && selectedBatch.equalsIgnoreCase(exBatch)) {
+                            UIUtils.showAlert(this, "Duplicate Assignment", "Subject '" + subjectName + "' is already assigned to Section " + secName + " (" + selectedBatch + ") in Semester " + sem + ".");
                             return;
                         }
                     }
@@ -671,6 +697,7 @@ public class ClassAssignmentActivity extends AppCompatActivity {
                 ca.setWeeklyHours(weeklyHrs);
                 ca.setCredits(weeklyHrs);
                 ca.setClassType(classType);
+                ca.setBatch(selectedBatch);
                 ca.setRoomName(room);
                 ca.setClassroomId("ROOM_" + room);
 

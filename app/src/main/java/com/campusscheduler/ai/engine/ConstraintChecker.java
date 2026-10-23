@@ -71,14 +71,25 @@ public class ConstraintChecker {
                 c1Affected.add("Teacher '" + facName + "' (" + facId + ") double-booked at " + slotId);
             }
 
-            // 2. Section double-booking
-            String secSlotKey = secKey + "@" + slotId;
-            if (!sectionSlotMap.containsKey(secSlotKey)) {
-                sectionSlotMap.put(secSlotKey, new ArrayList<>());
-            }
-            sectionSlotMap.get(secSlotKey).add(subjectName);
-            if (sectionSlotMap.get(secSlotKey).size() > 1) {
-                c2Affected.add("Section '" + secKey + "' double-booked at " + slotId);
+            // 2. Section / Batch double-booking
+            String batch = gene.getClassSession().getBatch();
+            String batchTag = (batch != null && !batch.trim().isEmpty()) ? batch.trim().toUpperCase() : "ALL";
+            if ("ALL".equals(batchTag)) {
+                // Whole section occupied: checks both B1 and B2
+                String secSlotB1 = secKey + "@B1@" + slotId;
+                String secSlotB2 = secKey + "@B2@" + slotId;
+                sectionSlotMap.computeIfAbsent(secSlotB1, k -> new ArrayList<>()).add(subjectName + " (Full Section)");
+                sectionSlotMap.computeIfAbsent(secSlotB2, k -> new ArrayList<>()).add(subjectName + " (Full Section)");
+                if (sectionSlotMap.get(secSlotB1).size() > 1 || sectionSlotMap.get(secSlotB2).size() > 1) {
+                    c2Affected.add("Section '" + secKey + "' double-booked at " + slotId + " (whole section collision)");
+                }
+            } else {
+                // Specific batch (B1 or B2): only conflicts with same batch or full section
+                String secSlotKey = secKey + "@" + batchTag + "@" + slotId;
+                sectionSlotMap.computeIfAbsent(secSlotKey, k -> new ArrayList<>()).add(subjectName + " (" + batchTag + ")");
+                if (sectionSlotMap.get(secSlotKey).size() > 1) {
+                    c2Affected.add("Section '" + secKey + "' Batch " + batchTag + " double-booked at " + slotId);
+                }
             }
 
             // 3. Room double-booking
@@ -113,8 +124,8 @@ public class ConstraintChecker {
                 c7Affected.add("Session '" + subjectName + "' scheduled during protected break/lunch slot (" + slotId + ")");
             }
 
-            // 8. Working hours boundary check & Friday/Saturday cutoff
-            boolean isShortDay = "Friday".equalsIgnoreCase(day) || "Saturday".equalsIgnoreCase(day);
+            // 8. Working hours boundary check & Saturday cutoff
+            boolean isShortDay = "Saturday".equalsIgnoreCase(day);
             if (period < 1 || period > 8) {
                 c8Affected.add("Session '" + subjectName + "' outside valid working hours period (" + period + ")");
             } else if (isShortDay && period > 5) {
@@ -133,10 +144,16 @@ public class ConstraintChecker {
                 c10Affected.add("Heavy theory subject '" + subjectName + "' scheduled in late afternoon period " + period);
             }
 
-            // 11. Multi-session lab block continuity (cannot start on very last period of the day)
-            int finalPeriodOfDay = isShortDay ? 5 : 8;
-            if (gene.getClassSession().isLab() && period == finalPeriodOfDay) {
-                c11Affected.add("Lab session '" + subjectName + "' starts at last period (" + period + ") without block continuity");
+            // 11. Multi-session lab block continuity check
+            // Valid 2-period lab block intervals: (2,3), (4,5), (6,7), (7,8)
+            if (gene.getClassSession().isLab()) {
+                if (period == 1) {
+                    c11Affected.add("Lab session '" + subjectName + "' cannot start at Period 1 (interrupted by morning tea break)");
+                } else if (period == 5) {
+                    c11Affected.add("Lab session '" + subjectName + "' cannot start at Period 5 (interrupted by lunch break)");
+                } else if (period == (isShortDay ? 5 : 8)) {
+                    c11Affected.add("Lab session '" + subjectName + "' at period " + period + " lacks second consecutive hour");
+                }
             }
 
             // 12. Teacher Dept / Qualification mismatch check (if applicable)
@@ -186,6 +203,39 @@ public class ConstraintChecker {
                         c16Affected.add("Section '" + entry.getKey() + "' has idle internal gap at Period " + p);
                     }
                 }
+            }
+        }
+
+        // Soft Constraint 1 & 2: Subject Distribution across the week
+        // Prevent predictable single-subject period blocks (e.g., Period 1 IoT every day)
+        Map<String, Integer> secSubPeriodCounts = new HashMap<>();
+        Map<String, Integer> secSubDailyCounts = new HashMap<>();
+        for (Gene g : chromosome.getGenes()) {
+            if (g == null || g.getClassSession() == null || g.getTimeSlot() == null) continue;
+            if (!g.getClassSession().isLab()) {
+                String sub = g.getClassSession().getSubjectName();
+                String sec = g.getClassSession().getSemester() + "_" + g.getClassSession().getSection();
+                int p = g.getTimeSlot().getPeriodNumber();
+                String day = g.getTimeSlot().getDayOfWeek();
+
+                String periodKey = sec + "@" + sub + "@P" + p;
+                secSubPeriodCounts.put(periodKey, secSubPeriodCounts.getOrDefault(periodKey, 0) + 1);
+
+                String dayKey = sec + "@" + sub + "@" + day;
+                secSubDailyCounts.put(dayKey, secSubDailyCounts.getOrDefault(dayKey, 0) + 1);
+            }
+        }
+
+        for (Map.Entry<String, Integer> e : secSubPeriodCounts.entrySet()) {
+            if (e.getValue() >= 3) {
+                // Penalize putting same subject at same period 3+ times
+                softPenalty += (e.getValue() - 2) * 15;
+            }
+        }
+        for (Map.Entry<String, Integer> e : secSubDailyCounts.entrySet()) {
+            if (e.getValue() > 2) {
+                // Penalize excessive theory repetition on the same day
+                softPenalty += (e.getValue() - 2) * 20;
             }
         }
 

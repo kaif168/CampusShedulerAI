@@ -33,6 +33,15 @@
             android:textColor="#FFFFFF"
             android:textSize="18sp"
             android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnExportTeacherTimetable"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Export Timetable"
+            android:src="@android:drawable/ic_menu_share"
+            app:tint="#FFFFFF" />
     </LinearLayout>
 
     <!-- Header Description Card -->
@@ -66,6 +75,38 @@
                 android:text="Filterable by day of week. Real-time synchronised with master timetable."
                 android:textColor="#757575"
                 android:textSize="12sp" />
+
+            <!-- Download Action Buttons -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="10dp">
+
+                <Button
+                    android:id="@+id/btnDownloadPdf"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:text="📄 Download PDF"
+                    android:textSize="12sp"
+                    android:textColor="#FFFFFF"
+                    android:backgroundTint="#0D47A1"
+                    app:cornerRadius="6dp" />
+
+                <Button
+                    android:id="@+id/btnDownloadExcel"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:text="📊 Download Excel"
+                    android:textSize="12sp"
+                    android:textColor="#FFFFFF"
+                    android:backgroundTint="#2E7D32"
+                    app:cornerRadius="6dp" />
+            </LinearLayout>
         </LinearLayout>
     </androidx.cardview.widget.CardView>
 

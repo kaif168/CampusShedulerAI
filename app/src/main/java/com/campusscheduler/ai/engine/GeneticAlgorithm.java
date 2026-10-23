@@ -13,9 +13,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 public class GeneticAlgorithm {
     private final int populationSize;
@@ -81,7 +83,7 @@ public class GeneticAlgorithm {
         };
 
         for (String day : days) {
-            boolean isShortDay = "Friday".equalsIgnoreCase(day) || "Saturday".equalsIgnoreCase(day);
+            boolean isShortDay = "Saturday".equalsIgnoreCase(day);
             String[] times = isShortDay ? fridayTimes : regularTimes;
             int p = 1;
             for (String time : times) {
@@ -191,6 +193,11 @@ public class GeneticAlgorithm {
                 requiredSessions = isLab ? 2 : 4;
             }
 
+            // Ensure lab sessions are in multiples of 2 for 2-hour blocks
+            if (isLab && requiredSessions % 2 != 0) {
+                requiredSessions++;
+            }
+
             String subKey = ca.getSubjectId() != null ? ca.getSubjectId() : ca.getSubjectName();
             int alreadyRetained = retainedPerSubject.getOrDefault(subKey, 0);
             int neededSessions = Math.max(0, requiredSessions - alreadyRetained);
@@ -210,6 +217,8 @@ public class GeneticAlgorithm {
                 );
                 cs.setCollegeId(ca.getCollegeId());
                 cs.setFacultyDesignation(facultyDesignations.getOrDefault(ca.getFacultyId(), "Assistant Professor"));
+                cs.setBatch(ca.getBatch());
+                cs.setDuration(isLab ? 2 : 1);
                 sessions.add(cs);
             }
         }
@@ -251,44 +260,189 @@ public class GeneticAlgorithm {
         }
         List<String> dayKeys = new ArrayList<>(dayToSlots.keySet());
 
+        // Separate lab sessions (paired in 2s) from theory sessions
+        List<ClassSession> labSessions = new ArrayList<>();
+        List<ClassSession> theorySessions = new ArrayList<>();
+        for (ClassSession cs : sessions) {
+            if (cs.isLab()) {
+                labSessions.add(cs);
+            } else {
+                theorySessions.add(cs);
+            }
+        }
+
+        // Valid 2-period lab block starting periods (Periods 2, 4, 6, 7)
+        int[][] validLabPairs = {{2, 3}, {4, 5}, {6, 7}, {7, 8}};
+
         List<Chromosome> population = new ArrayList<>();
         for (int i = 0; i < populationSize; i++) {
             List<Gene> genes = new ArrayList<>();
+            Map<String, Set<Integer>> dayUsedPeriods = new HashMap<>();
+
             // Retain approved locked allocations
-            Map<String, Integer> dayUsage = new HashMap<>();
             if (lockedGenes != null) {
                 for (Gene lg : lockedGenes) {
                     genes.add(new Gene(lg.getTimeSlot(), lg.getClassSession(), lg.getClassroom(), true));
                     if (lg.getTimeSlot() != null && lg.getTimeSlot().getDayOfWeek() != null) {
                         String d = lg.getTimeSlot().getDayOfWeek();
                         int p = lg.getTimeSlot().getPeriodNumber();
-                        dayUsage.put(d, Math.max(dayUsage.getOrDefault(d, 0), p));
+                        dayUsedPeriods.computeIfAbsent(d, k -> new HashSet<>()).add(p);
                     }
                 }
             }
 
-            // Allocate remaining sessions starting sequentially from Period 1 (08:20 AM)
-            int dayIdx = i % Math.max(1, dayKeys.size());
-            for (ClassSession session : sessions) {
-                String targetDay = dayKeys.get(dayIdx % dayKeys.size());
-                List<TimeSlot> dSlots = dayToSlots.get(targetDay);
-                int nextP = dayUsage.getOrDefault(targetDay, 0);
+            // 1. Allocate Laboratory Sessions as continuous 2-hour blocks
+            // Handle B1/B2 parallel pairings when available
+            int labDayCursor = i % Math.max(1, dayKeys.size());
+            for (int labIdx = 0; labIdx < labSessions.size(); labIdx += 2) {
+                ClassSession cs1 = labSessions.get(labIdx);
+                ClassSession cs2 = (labIdx + 1 < labSessions.size()) ? labSessions.get(labIdx + 1) : null;
 
-                TimeSlot slot;
-                // 80% of chromosomes seed contiguously from 8:20 AM, 20% explore randomly for diversity
-                if (dSlots != null && nextP < dSlots.size() && (i == 0 || random.nextDouble() < 0.80)) {
-                    slot = dSlots.get(nextP);
-                    dayUsage.put(targetDay, nextP + 1);
-                } else {
+                String targetDay = dayKeys.get(labDayCursor % dayKeys.size());
+                List<TimeSlot> dSlots = dayToSlots.get(targetDay);
+                Set<Integer> usedP = dayUsedPeriods.computeIfAbsent(targetDay, k -> new HashSet<>());
+
+                // Find a valid 2-period window on targetDay
+                int selectedPairIdx = -1;
+                for (int pairIdx = 0; pairIdx < validLabPairs.length; pairIdx++) {
+                    int pA = validLabPairs[pairIdx][0];
+                    int pB = validLabPairs[pairIdx][1];
+                    // Check if both periods are within day slot limits and not already used
+                    if (dSlots != null && pB <= dSlots.size() && !usedP.contains(pA) && !usedP.contains(pB)) {
+                        selectedPairIdx = pairIdx;
+                        break;
+                    }
+                }
+
+                // If targetDay was full, try another day
+                if (selectedPairIdx == -1) {
+                    for (int dOffset = 1; dOffset < dayKeys.size(); dOffset++) {
+                        String altDay = dayKeys.get((labDayCursor + dOffset) % dayKeys.size());
+                        List<TimeSlot> altSlots = dayToSlots.get(altDay);
+                        Set<Integer> altUsed = dayUsedPeriods.computeIfAbsent(altDay, k -> new HashSet<>());
+                        for (int pairIdx = 0; pairIdx < validLabPairs.length; pairIdx++) {
+                            int pA = validLabPairs[pairIdx][0];
+                            int pB = validLabPairs[pairIdx][1];
+                            if (altSlots != null && pB <= altSlots.size() && !altUsed.contains(pA) && !altUsed.contains(pB)) {
+                                targetDay = altDay;
+                                dSlots = altSlots;
+                                usedP = altUsed;
+                                selectedPairIdx = pairIdx;
+                                break;
+                            }
+                        }
+                        if (selectedPairIdx != -1) break;
+                    }
+                }
+
+                int p1 = (selectedPairIdx != -1) ? validLabPairs[selectedPairIdx][0] : 2;
+                int p2 = (selectedPairIdx != -1) ? validLabPairs[selectedPairIdx][1] : 3;
+
+                TimeSlot slot1 = null;
+                TimeSlot slot2 = null;
+                if (dSlots != null) {
+                    for (TimeSlot ts : dSlots) {
+                        if (ts.getPeriodNumber() == p1) slot1 = ts;
+                        if (ts.getPeriodNumber() == p2) slot2 = ts;
+                    }
+                }
+                if (slot1 == null && !slots.isEmpty()) slot1 = slots.get(0);
+                if (slot2 == null && !slots.isEmpty()) slot2 = slots.size() > 1 ? slots.get(1) : slots.get(0);
+
+                Classroom labRoom = labRooms.get(random.nextInt(labRooms.size()));
+
+                // Assign Hour 1 and Hour 2 with same lab room, same day, same batch
+                genes.add(new Gene(slot1, cs1, labRoom, false));
+                if (cs2 != null) {
+                    genes.add(new Gene(slot2, cs2, labRoom, false));
+                }
+
+                // If not batched, mark periods used for full section
+                if (cs1.getBatch() == null || cs1.getBatch().isEmpty()) {
+                    usedP.add(p1);
+                    usedP.add(p2);
+                }
+
+                labDayCursor++;
+            }
+
+            // 2. Allocate Theory Sessions with Rotating Daily Subject Distribution
+            // Group theory sessions by subject
+            Map<String, List<ClassSession>> subjectToSessions = new HashMap<>();
+            for (ClassSession ts : theorySessions) {
+                subjectToSessions.computeIfAbsent(ts.getSubjectName(), k -> new ArrayList<>()).add(ts);
+            }
+            List<String> subjectKeys = new ArrayList<>(subjectToSessions.keySet());
+
+            // Distribute across days with rotating offsets per day (prevents fixed Period 1 blocks)
+            int theoryDayIdx = i % Math.max(1, dayKeys.size());
+            List<ClassSession> distributedTheory = new ArrayList<>();
+
+            // Interleave subjects so Monday starts with Sub0, Tuesday with Sub1, Wednesday with Sub2, etc.
+            int maxPerSub = 0;
+            for (List<ClassSession> subSessList : subjectToSessions.values()) {
+                maxPerSub = Math.max(maxPerSub, subSessList.size());
+            }
+
+            for (int round = 0; round < maxPerSub; round++) {
+                for (int sIdx = 0; sIdx < subjectKeys.size(); sIdx++) {
+                    int rotatedSubjectIdx = (sIdx + i + round) % subjectKeys.size();
+                    String subName = subjectKeys.get(rotatedSubjectIdx);
+                    List<ClassSession> subList = subjectToSessions.get(subName);
+                    if (subList != null && round < subList.size()) {
+                        distributedTheory.add(subList.get(round));
+                    }
+                }
+            }
+
+            // Place distributed theory sessions sequentially into remaining open periods
+            for (ClassSession session : distributedTheory) {
+                String targetDay = dayKeys.get(theoryDayIdx % dayKeys.size());
+                List<TimeSlot> dSlots = dayToSlots.get(targetDay);
+                Set<Integer> usedP = dayUsedPeriods.computeIfAbsent(targetDay, k -> new HashSet<>());
+
+                TimeSlot slot = null;
+                if (dSlots != null) {
+                    for (TimeSlot ts : dSlots) {
+                        int pNum = ts.getPeriodNumber();
+                        if (!usedP.contains(pNum)) {
+                            slot = ts;
+                            usedP.add(pNum);
+                            break;
+                        }
+                    }
+                }
+
+                // If day is full, find first open slot on any other day
+                if (slot == null) {
+                    for (String altDay : dayKeys) {
+                        List<TimeSlot> altSlots = dayToSlots.get(altDay);
+                        Set<Integer> altUsed = dayUsedPeriods.computeIfAbsent(altDay, k -> new HashSet<>());
+                        if (altSlots != null) {
+                            for (TimeSlot ts : altSlots) {
+                                int pNum = ts.getPeriodNumber();
+                                if (!altUsed.contains(pNum)) {
+                                    slot = ts;
+                                    altUsed.add(pNum);
+                                    targetDay = altDay;
+                                    break;
+                                }
+                            }
+                        }
+                        if (slot != null) break;
+                    }
+                }
+
+                if (slot == null) {
                     slot = slots.get(random.nextInt(slots.size()));
                 }
 
-                List<Classroom> pool = session.isLab() ? labRooms : lectureRooms;
-                Classroom room = pool.get(random.nextInt(pool.size()));
+                Classroom room = lectureRooms.get(random.nextInt(lectureRooms.size()));
                 genes.add(new Gene(slot, session, room, false));
 
-                dayIdx++;
+                theoryDayIdx++;
             }
+
             Chromosome chrom = new Chromosome(genes);
             chrom.setRetainedCount(retainedCount);
             chrom.setNewAllocationsCount(newSessionsCount);

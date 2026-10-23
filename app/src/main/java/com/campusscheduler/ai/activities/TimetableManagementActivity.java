@@ -129,16 +129,31 @@ public class TimetableManagementActivity extends AppCompatActivity {
         if (btnPrintTimetable != null) {
             btnPrintTimetable.setOnClickListener(v -> {
                 String[] printOptions = {
-                        "Print Timetable (Android System Print / Save as PDF)",
-                        "Share PDF Document (WhatsApp / Gmail / Drive)"
+                        "Official PDF Document (A4 Landscape)",
+                        "Excel Spreadsheet (.xlsx - Full Grid & Session Details)",
+                        "Batch B1 Only (PDF)",
+                        "Batch B2 Only (PDF)",
+                        "Print Timetable (Android System Print / Save as PDF)"
                 };
                 new AlertDialog.Builder(this)
-                        .setTitle("Print / Export Official Timetable")
+                        .setTitle("Export / Download Official Timetable")
                         .setItems(printOptions, (pDialog, which) -> {
-                            if (which == 0) {
-                                TimetablePdfExporter.exportAndPrint(this, timetable);
-                            } else {
-                                TimetablePdfExporter.exportAndSharePdf(this, timetable);
+                            switch (which) {
+                                case 0:
+                                    TimetablePdfExporter.exportAndSharePdf(this, timetable, "ALL");
+                                    break;
+                                case 1:
+                                    com.campusscheduler.ai.utils.TimetableExcelExporter.exportAndShareXlsx(this, timetable, "ALL");
+                                    break;
+                                case 2:
+                                    TimetablePdfExporter.exportAndSharePdf(this, timetable, "B1");
+                                    break;
+                                case 3:
+                                    TimetablePdfExporter.exportAndSharePdf(this, timetable, "B2");
+                                    break;
+                                case 4:
+                                    TimetablePdfExporter.exportAndPrint(this, timetable);
+                                    break;
                             }
                         })
                         .setNegativeButton("Cancel", null)
@@ -314,14 +329,17 @@ public class TimetableManagementActivity extends AppCompatActivity {
 
                         String teacher = slot.getTeacherName() != null && !slot.getTeacherName().isEmpty() ? slot.getTeacherName() : "Faculty";
                         String venue = slot.getRoomName() != null && !slot.getRoomName().isEmpty() ? slot.getRoomName() : "Assigned Hall";
+                        String batchStr = (slot.getBatch() != null && !slot.getBatch().trim().isEmpty() && !slot.getBatch().equalsIgnoreCase("ALL"))
+                                ? " • Batch " + slot.getBatch() : "";
                         if (tvSectionRoom != null) {
-                            tvSectionRoom.setText("Faculty: " + teacher + " • Venue: " + venue);
+                            tvSectionRoom.setText("Faculty: " + teacher + " • Venue: " + venue + batchStr);
                         }
 
                         if (tvClassTypeBadge != null) {
                             boolean isLab = slot.isLab() || "Lab".equalsIgnoreCase(slot.getClassType());
                             if (isLab) {
-                                tvClassTypeBadge.setText("Laboratory • Practical");
+                                String lText = "Laboratory • Practical" + batchStr;
+                                tvClassTypeBadge.setText(lText);
                                 tvClassTypeBadge.setBackgroundColor(0xFFE8EAF6);
                                 tvClassTypeBadge.setTextColor(0xFF283593);
                             } else {
@@ -334,13 +352,9 @@ public class TimetableManagementActivity extends AppCompatActivity {
                         llDialogSlotsContainer.addView(slotCard);
                     }
 
-                    if ("Friday".equalsIgnoreCase(entry.getKey()) || "Saturday".equalsIgnoreCase(entry.getKey())) {
+                    if ("Saturday".equalsIgnoreCase(entry.getKey())) {
                         TextView cutoffNotice = new TextView(this);
-                        if ("Friday".equalsIgnoreCase(entry.getKey())) {
-                            cutoffNotice.setText("🕌 Friday Cutoff at 12:50 PM — Afternoon prayer & half-day schedule");
-                        } else {
-                            cutoffNotice.setText("🗓️ Saturday Schedule — 5 periods ending at 12:50 PM");
-                        }
+                        cutoffNotice.setText("🗓️ Saturday Schedule — Institutional Working Days (2nd / 4th Sat)");
                         cutoffNotice.setTextSize(11f);
                         cutoffNotice.setTextColor(0xFF2E7D32);
                         cutoffNotice.setPadding(16, 6, 16, 16);
