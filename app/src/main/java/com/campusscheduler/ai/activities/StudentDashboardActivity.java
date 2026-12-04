@@ -148,7 +148,7 @@ public class StudentDashboardActivity extends AppCompatActivity implements Navig
             cvCurrentClass.setOnClickListener(v -> openActivity(StudentClassDetectionActivity.class));
         }
 
-        if (btnAttendance != null) btnAttendance.setOnClickListener(v -> openActivity(StudentAcademicsActivity.class));
+        if (btnAttendance != null) btnAttendance.setOnClickListener(v -> openActivity(StudentAttendanceActivity.class));
         if (btnAssignments != null) btnAssignments.setOnClickListener(v -> openActivity(StudentAssignmentActivity.class));
         if (btnExaminations != null) btnExaminations.setOnClickListener(v -> openActivity(StudentExamActivity.class));
         if (btnIA != null) btnIA.setOnClickListener(v -> openActivity(StudentExamActivity.class));
@@ -276,6 +276,11 @@ public class StudentDashboardActivity extends AppCompatActivity implements Navig
     private void bindStudentProfileData() {
         SimpleDateFormat sdf = new SimpleDateFormat("EEE, dd MMM", Locale.getDefault());
         if (tvDateCard != null) tvDateCard.setText(sdf.format(new Date()));
+
+        TextView tvStudentGreeting = findViewById(R.id.tvStudentGreeting);
+        if (tvStudentGreeting != null) {
+            tvStudentGreeting.setText(com.campusscheduler.ai.utils.PlatformSyncHelper.getTimeGreetingText() + ",");
+        }
 
         if (currentUser == null) return;
 
@@ -532,8 +537,20 @@ public class StudentDashboardActivity extends AppCompatActivity implements Navig
         }
 
         int itemId = item.getItemId();
-        if (itemId == R.id.nav_academics) {
+        if (itemId == R.id.nav_student_attendance) {
+            openActivity(StudentAttendanceActivity.class);
+        } else if (itemId == R.id.nav_academics) {
             openActivity(StudentAcademicsActivity.class);
+        } else if (itemId == R.id.nav_course_work) {
+            openActivity(CourseWorkActivity.class);
+        } else if (itemId == R.id.nav_resources) {
+            openActivity(StudentResourceActivity.class);
+        } else if (itemId == R.id.nav_assignments) {
+            openActivity(StudentAssignmentActivity.class);
+        } else if (itemId == R.id.nav_quizzes) {
+            openActivity(QuizActivity.class);
+        } else if (itemId == R.id.nav_feedback) {
+            openActivity(FeedbackSupportActivity.class);
         } else if (itemId == R.id.nav_admission_type) {
             openActivity(AdmissionTypeActivity.class);
         } else if (itemId == R.id.nav_timetable) {

@@ -135,18 +135,36 @@ public class StudentAcademicsActivity extends AppCompatActivity {
             tvCurrentTerm.setText("Academic Term: 2026-2027 (Semester " + selectedSemester + ")");
         }
 
-        // Fetch Exam Summary
-        FirebaseHelper.getExamsRef().get()
+        // Fetch Exam Summary scoped to student's college
+        com.google.firebase.firestore.Query examQuery = FirebaseHelper.getExamsRef();
+        if (currentUser.getCollegeId() != null && !currentUser.getCollegeId().trim().isEmpty()) {
+            examQuery = examQuery.whereEqualTo("collegeId", currentUser.getCollegeId().trim());
+        }
+        examQuery.get()
                 .addOnSuccessListener(querySnapshots -> {
-                    if (querySnapshots != null && !querySnapshots.isEmpty()) {
-                        int count = querySnapshots.size();
+                    int count = 0;
+                    if (querySnapshots != null) {
+                        for (DocumentSnapshot d : querySnapshots) {
+                            String semStr = d.getString("semester");
+                            if (semStr == null || semStr.isEmpty() ||
+                                    com.campusscheduler.ai.utils.PlatformSyncHelper.extractSemesterNumber(semStr) == selectedSemester) {
+                                count++;
+                            }
+                        }
+                    }
+                    if (count > 0) {
                         if (tvExamResultsSummary != null) {
-                            tvExamResultsSummary.setText("Scheduled Examinations: " + count + " papers published in Firestore.");
+                            tvExamResultsSummary.setText("Scheduled Examinations: " + count + " papers for Semester " + selectedSemester + ".");
                         }
                     } else {
                         if (tvExamResultsSummary != null) {
-                            tvExamResultsSummary.setText("No exam results published for this term yet.");
+                            tvExamResultsSummary.setText("No exam results or papers published for Semester " + selectedSemester + " yet.");
                         }
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    if (tvExamResultsSummary != null) {
+                        tvExamResultsSummary.setText("Unable to load exam summary.");
                     }
                 });
 
@@ -231,15 +249,25 @@ public class StudentAcademicsActivity extends AppCompatActivity {
             tvAttendanceSummary.setText("No attendance records available");
         }
 
-        FirebaseHelper.getSubjectsRef().get()
+        com.google.firebase.firestore.Query subQuery = FirebaseHelper.getSubjectsRef();
+        if (currentUser.getCollegeId() != null && !currentUser.getCollegeId().trim().isEmpty()) {
+            subQuery = subQuery.whereEqualTo("collegeId", currentUser.getCollegeId().trim());
+        }
+        subQuery.get()
                 .addOnSuccessListener(querySnapshots -> {
                     if (progressBar != null) progressBar.setVisibility(View.GONE);
                     attendanceList.clear();
+                    String dept = currentUser.getDepartmentId() != null ? currentUser.getDepartmentId().trim() : "";
                     if (querySnapshots != null && !querySnapshots.isEmpty()) {
                         for (DocumentSnapshot doc : querySnapshots) {
                             Subject sub = doc.toObject(Subject.class);
                             if (sub != null && sub.getName() != null) {
-                                attendanceList.add(new StudentAttendanceAdapter.AttendanceItem(sub.getName(), 0.0, 0, 0));
+                                boolean deptOk = dept.isEmpty() || sub.getDepartmentId() == null || sub.getDepartmentId().isEmpty()
+                                        || dept.equalsIgnoreCase(sub.getDepartmentId().trim());
+                                boolean semOk = sub.getSemester() <= 0 || sub.getSemester() == selectedSemester;
+                                if (deptOk && semOk) {
+                                    attendanceList.add(new StudentAttendanceAdapter.AttendanceItem(sub.getName(), 0.0, 0, 0));
+                                }
                             }
                         }
                     }

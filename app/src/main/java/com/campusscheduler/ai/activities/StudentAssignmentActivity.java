@@ -100,29 +100,33 @@ public class StudentAssignmentActivity extends AppCompatActivity {
     }
 
     private void loadAssignments() {
-        String collegeId = currentUser != null ? currentUser.getCollegeId() : null;
-        FirebaseHelper.getAssignmentsRef().whereEqualTo("collegeId", collegeId).get()
-                .addOnSuccessListener(queryDocumentSnapshots -> {
-                    assignmentList.clear();
-                    if (queryDocumentSnapshots != null) {
-                        for (DocumentSnapshot doc : queryDocumentSnapshots) {
-                            Assignment a = doc.toObject(Assignment.class);
-                            if (a != null) {
-                                if (a.getId() == null || a.getId().isEmpty()) {
-                                    a.setId(doc.getId());
+        com.campusscheduler.ai.utils.PlatformSyncHelper.resolveStudentContext(currentUser, ctx -> {
+            FirebaseHelper.getAssignmentsRef().whereEqualTo("collegeId", ctx.collegeId).get()
+                    .addOnSuccessListener(queryDocumentSnapshots -> {
+                        assignmentList.clear();
+                        if (queryDocumentSnapshots != null) {
+                            for (DocumentSnapshot doc : queryDocumentSnapshots) {
+                                if (!com.campusscheduler.ai.utils.PlatformSyncHelper.isStudentEligibleForAssessment(doc, ctx)) {
+                                    continue;
                                 }
-                                assignmentList.add(a);
+                                Assignment a = doc.toObject(Assignment.class);
+                                if (a != null) {
+                                    if (a.getId() == null || a.getId().isEmpty()) {
+                                        a.setId(doc.getId());
+                                    }
+                                    assignmentList.add(a);
+                                }
                             }
                         }
-                    }
-                    if (assignmentList.isEmpty()) {
-                        UIUtils.showToast(StudentAssignmentActivity.this, "No assignments available for your class.");
-                    }
-                    loadUserSubmissions();
-                })
-                .addOnFailureListener(e -> {
-                    UIUtils.showToast(this, "Failed to load assignments: " + e.getMessage());
-                });
+                        if (assignmentList.isEmpty()) {
+                            UIUtils.showToast(StudentAssignmentActivity.this, "No assignments published for your section.");
+                        }
+                        loadUserSubmissions();
+                    })
+                    .addOnFailureListener(e -> {
+                        UIUtils.showToast(this, "Failed to load assignments: " + e.getMessage());
+                    });
+        });
     }
 
     private void loadUserSubmissions() {

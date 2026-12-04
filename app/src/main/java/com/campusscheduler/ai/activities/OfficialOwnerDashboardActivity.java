@@ -474,6 +474,12 @@ public class OfficialOwnerDashboardActivity extends AppCompatActivity
             openUserDirectory(OwnerUserDirectoryActivity.MODE_STUDENTS);
         } else if (itemId == R.id.nav_owner_payments) {
             startActivity(new Intent(this, OwnerPaymentVerificationActivity.class));
+        } else if (itemId == R.id.nav_owner_profile_requests) {
+            startActivity(new Intent(this, ProfileChangeRequestActivity.class));
+        } else if (itemId == R.id.nav_owner_feedback) {
+            Intent intent = new Intent(this, FeedbackSupportActivity.class);
+            intent.putExtra(FeedbackSupportActivity.EXTRA_MANAGE_MODE, true);
+            startActivity(intent);
         } else if (itemId == R.id.nav_about) {
             startActivity(new Intent(this, AboutActivity.class));
         } else if (itemId == R.id.nav_platform_updates) {

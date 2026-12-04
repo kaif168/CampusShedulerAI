@@ -101,6 +101,14 @@
                 android:id="@+id/nav_announcements"
                 android:icon="@android:drawable/ic_menu_call"
                 android:title="Send College Broadcast" />
+            <item
+                android:id="@+id/nav_admin_feedback"
+                android:icon="@android:drawable/ic_dialog_email"
+                android:title="Manage Feedback &amp; Support" />
+            <item
+                android:id="@+id/nav_submit_feedback"
+                android:icon="@android:drawable/ic_menu_help"
+                android:title="Submit Feedback / Support" />
 
         </menu>
 

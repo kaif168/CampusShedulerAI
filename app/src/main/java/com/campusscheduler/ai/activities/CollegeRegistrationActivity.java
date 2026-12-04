@@ -340,8 +340,6 @@ public class CollegeRegistrationActivity extends AppCompatActivity {
             FirebaseAuth auth = FirebaseHelper.getAuth();
             auth.createUserWithEmailAndPassword(aEmail, aPass).addOnSuccessListener(authResult -> {
                 String adminUid = authResult.getUser() != null ? authResult.getUser().getUid() : "ADMIN_" + System.currentTimeMillis();
-                // Sign out immediately so unactivated college admin cannot bypass pending verification!
-                auth.signOut();
 
                 long now = System.currentTimeMillis();
                 String collegeId = "COLLEGE_" + now;
@@ -441,6 +439,8 @@ public class CollegeRegistrationActivity extends AppCompatActivity {
                 batch.set(FirebaseHelper.getNotificationsRef().document(notifId), ownerNotif);
 
                 batch.commit().addOnSuccessListener(unused -> {
+                    // Sign out after committing pending registration so unactivated admin cannot bypass verification
+                    auth.signOut();
                     btnSubmitRegistration.setEnabled(true);
                     progressSubmit.setVisibility(View.GONE);
                     layoutRegistrationForm.setVisibility(View.GONE);
@@ -457,6 +457,7 @@ public class CollegeRegistrationActivity extends AppCompatActivity {
                                     "Once verified by the Official Owner, your college and admin login will be activated automatically. Support: " + PlatformSyncHelper.OFFICIAL_CONTACT_PHONE
                     );
                 }).addOnFailureListener(e -> {
+                    auth.signOut();
                     btnSubmitRegistration.setEnabled(true);
                     progressSubmit.setVisibility(View.GONE);
                     Toast.makeText(this, "Save failed: " + e.getMessage(), Toast.LENGTH_LONG).show();

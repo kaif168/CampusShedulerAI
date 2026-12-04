@@ -2,7 +2,9 @@ package com.campusscheduler.ai.activities;
 
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.View;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -16,13 +18,13 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.campusscheduler.ai.R;
-import com.campusscheduler.ai.models.NotificationItem;
 import com.campusscheduler.ai.models.ProfileChangeRequest;
 import com.campusscheduler.ai.models.User;
 import com.campusscheduler.ai.utils.FirebaseHelper;
 import com.campusscheduler.ai.utils.LocalAuthManager;
-import com.campusscheduler.ai.utils.UIUtils;
+import com.campusscheduler.ai.utils.PlatformSyncHelper;
 import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.SetOptions;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -41,6 +43,7 @@ public class ProfileChangeRequestActivity extends AppCompatActivity {
     private ListView lvChangeRequests;
 
     private User currentUser;
+    private boolean isOwner = false;
     private boolean isAdmin = false;
 
     private final List<ProfileChangeRequest> requestList = new ArrayList<>();
@@ -63,10 +66,10 @@ public class ProfileChangeRequestActivity extends AppCompatActivity {
             currentUser.setCollegeId(safeCollegeId);
         }
 
-        isAdmin = User.ROLE_COLLEGE_ADMIN.equalsIgnoreCase(currentUser.getRole())
-                || User.ROLE_ADMIN.equalsIgnoreCase(currentUser.getRole())
-                || User.ROLE_OFFICIAL_OWNER.equalsIgnoreCase(currentUser.getRole())
-                || (getIntent() != null && getIntent().getBooleanExtra("isAdmin", false));
+        String normRole = PlatformSyncHelper.normalizeRole(currentUser.getRole());
+        isOwner = "OFFICIAL_OWNER".equals(normRole);
+        isAdmin = !isOwner && ("COLLEGE_ADMIN".equals(normRole)
+                || (getIntent() != null && getIntent().getBooleanExtra("isAdmin", false)));
 
         btnBack = findViewById(R.id.btnBack);
         if (btnBack != null) btnBack.setOnClickListener(v -> finish());
@@ -80,20 +83,33 @@ public class ProfileChangeRequestActivity extends AppCompatActivity {
         adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, requestDisplayList);
         lvChangeRequests.setAdapter(adapter);
 
-        if (isAdmin) {
-            if (tvHeaderTitle != null) tvHeaderTitle.setText("Admin • Profile Change Approvals");
+        if (isOwner) {
+            if (tvHeaderTitle != null) tvHeaderTitle.setText("Owner • College Admin Profile Requests");
             if (btnNewChangeRequest != null) btnNewChangeRequest.setVisibility(View.GONE);
-            if (tvListHeader != null) tvListHeader.setText("Pending Faculty & Student Profile Modification Requests:");
-
+            if (tvListHeader != null) tvListHeader.setText("College Administrator Requests (Student/Teacher requests remain with College Admins):");
             lvChangeRequests.setOnItemClickListener((parent, view, position, id) -> {
                 if (position >= 0 && position < requestList.size()) {
-                    showAdminReviewDialog(requestList.get(position));
+                    showReviewDialog(requestList.get(position));
+                }
+            });
+        } else if (isAdmin) {
+            if (tvHeaderTitle != null) tvHeaderTitle.setText("Admin • Profile Change Approvals");
+            if (btnNewChangeRequest != null) {
+                btnNewChangeRequest.setVisibility(View.VISIBLE);
+                btnNewChangeRequest.setText("Request My Admin Profile Update (To Owner)");
+                btnNewChangeRequest.setOnClickListener(v -> showSubmitRequestDialog());
+            }
+            if (tvListHeader != null) tvListHeader.setText("Teacher & Student Profile Modification Requests:");
+            lvChangeRequests.setOnItemClickListener((parent, view, position, id) -> {
+                if (position >= 0 && position < requestList.size()) {
+                    showReviewDialog(requestList.get(position));
                 }
             });
         } else {
-            if (tvHeaderTitle != null) tvHeaderTitle.setText("Profile Change Requests");
+            if (tvHeaderTitle != null) tvHeaderTitle.setText("Request Profile Change");
             if (btnNewChangeRequest != null) {
                 btnNewChangeRequest.setVisibility(View.VISIBLE);
+                btnNewChangeRequest.setText("+ Request Profile Change");
                 btnNewChangeRequest.setOnClickListener(v -> showSubmitRequestDialog());
             }
             if (tvListHeader != null) tvListHeader.setText("Your Submitted Modification Requests:");
@@ -106,292 +122,453 @@ public class ProfileChangeRequestActivity extends AppCompatActivity {
         String collegeId = (currentUser != null && currentUser.getCollegeId() != null && !currentUser.getCollegeId().trim().isEmpty())
                 ? currentUser.getCollegeId().trim() : "COLLEGE_1789406176044";
 
-        FirebaseHelper.getProfileChangeRequestsRef().whereEqualTo("collegeId", collegeId).get()
-                .addOnSuccessListener(querySnaps -> {
-                    requestList.clear();
-                    requestDisplayList.clear();
+        com.google.android.gms.tasks.Task<com.google.firebase.firestore.QuerySnapshot> task = isOwner
+                ? FirebaseHelper.getProfileChangeRequestsRef().get()
+                : FirebaseHelper.getProfileChangeRequestsRef().whereEqualTo("collegeId", collegeId).get();
 
-                    if (querySnaps != null && !querySnaps.isEmpty()) {
-                        for (DocumentSnapshot doc : querySnaps) {
-                            ProfileChangeRequest req = doc.toObject(ProfileChangeRequest.class);
-                            if (req != null) {
-                                if (req.getId() == null) req.setId(doc.getId());
+        task.addOnSuccessListener(querySnaps -> {
+            requestList.clear();
+            requestDisplayList.clear();
 
-                                if (isAdmin) {
-                                    // Admins see all pending requests
-                                    if (ProfileChangeRequest.STATUS_PENDING.equalsIgnoreCase(req.getStatus())) {
-                                        requestList.add(req);
-                                    }
-                                } else {
-                                    // Regular user only sees their own requests
-                                    String myUid = currentUser != null ? currentUser.getUid() : "";
-                                    if (myUid != null && myUid.equalsIgnoreCase(req.getUserUid())) {
-                                        requestList.add(req);
-                                    }
-                                }
-                            }
+            if (querySnaps != null && !querySnaps.isEmpty()) {
+                for (DocumentSnapshot doc : querySnaps) {
+                    ProfileChangeRequest req = doc.toObject(ProfileChangeRequest.class);
+                    if (req == null) continue;
+                    if (req.getId() == null) req.setId(doc.getId());
+
+                    String reqRole = PlatformSyncHelper.normalizeRole(req.getUserRole());
+                    String appTarget = req.getApproverTarget() != null ? req.getApproverTarget().toUpperCase(Locale.ROOT) : "";
+
+                    if (isOwner) {
+                        // Official Owner ONLY sees College Admin requests
+                        if ("COLLEGE_ADMIN".equals(reqRole) || "OFFICIAL_OWNER".equals(appTarget)) {
+                            requestList.add(req);
+                        }
+                    } else if (isAdmin) {
+                        // College Admin ONLY sees Teacher/Student requests in their college (never Admin requests)
+                        if (!"COLLEGE_ADMIN".equals(reqRole) && !"OFFICIAL_OWNER".equals(appTarget)) {
+                            requestList.add(req);
+                        }
+                    } else {
+                        String myUid = currentUser != null ? currentUser.getUid() : "";
+                        if (myUid != null && myUid.equalsIgnoreCase(req.getUserUid())) {
+                            requestList.add(req);
                         }
                     }
+                }
+            }
 
-                    // Sort newest first
-                    Collections.sort(requestList, (a, b) -> Long.compare(b.getCreatedAt(), a.getCreatedAt()));
+            Collections.sort(requestList, (a, b) -> Long.compare(b.getCreatedAt(), a.getCreatedAt()));
 
-                    for (ProfileChangeRequest r : requestList) {
-                        SimpleDateFormat sdf = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US);
-                        String dateStr = sdf.format(new Date(r.getCreatedAt()));
-                        String st = r.getStatus() != null ? r.getStatus() : "PENDING";
+            for (ProfileChangeRequest r : requestList) {
+                SimpleDateFormat sdf = new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US);
+                String dateStr = sdf.format(new Date(r.getCreatedAt()));
+                String st = r.getStatus() != null ? r.getStatus() : "PENDING";
 
-                        if (isAdmin) {
-                            String item = "👤 " + r.getUserName() + " (" + (r.getUserRole() != null ? r.getUserRole() : "User") + ")\n"
-                                    + "• Field: " + r.getFieldName() + "\n"
-                                    + "• From: \"" + (r.getPreviousValue() != null ? r.getPreviousValue() : "N/A") + "\" ➡️ \"" + r.getRequestedValue() + "\"\n"
-                                    + "• Reason: " + r.getReason() + "\n"
-                                    + "• Status: [" + st + "] • " + dateStr;
-                            requestDisplayList.add(item);
-                        } else {
-                            String badge = "APPROVED".equalsIgnoreCase(st) ? "✅ APPROVED" : ("REJECTED".equalsIgnoreCase(st) ? "❌ REJECTED" : "⏳ PENDING REVIEW");
-                            String item = "• Field: " + r.getFieldName() + " ➡️ \"" + r.getRequestedValue() + "\"\n"
-                                    + "• Reason: " + r.getReason() + "\n"
-                                    + "• Status: " + badge + " (" + dateStr + ")";
-                            requestDisplayList.add(item);
-                        }
-                    }
+                if (isOwner || isAdmin) {
+                    String item = r.getUserName() + " (" + PlatformSyncHelper.normalizeRole(r.getUserRole()) + ")\n"
+                            + (r.getUserEmail() != null && !r.getUserEmail().isEmpty() ? r.getUserEmail() + " • " : "")
+                            + (r.getCollegeName() != null ? r.getCollegeName() + "\n" : "\n")
+                            + "Field: " + r.getFieldName() + "\n"
+                            + "From: \"" + (r.getPreviousValue() != null ? r.getPreviousValue() : "N/A") + "\" -> \"" + r.getRequestedValue() + "\"\n"
+                            + (r.getReason() != null && !r.getReason().isEmpty() ? "Explanation: " + r.getReason() + "\n" : "")
+                            + "Status: [" + st + "] • " + dateStr
+                            + (ProfileChangeRequest.STATUS_PENDING.equalsIgnoreCase(st) ? "\n(Tap to View, Approve or Reject)" : "");
+                    requestDisplayList.add(item);
+                } else {
+                    String badge = "APPROVED".equalsIgnoreCase(st) ? "APPROVED"
+                            : ("REJECTED".equalsIgnoreCase(st) ? "REJECTED" : "PENDING APPROVAL");
+                    String item = r.getFieldName() + ": \"" + r.getPreviousValue() + "\" -> \"" + r.getRequestedValue() + "\"\n"
+                            + "Status: " + badge + " • " + dateStr
+                            + (r.getRejectionReason() != null && !r.getRejectionReason().isEmpty() ? "\nReason: " + r.getRejectionReason() : "");
+                    requestDisplayList.add(item);
+                }
+            }
 
-                    if (tvEmptyRequests != null) {
-                        tvEmptyRequests.setVisibility(requestList.isEmpty() ? View.VISIBLE : View.GONE);
-                    }
-                    if (adapter != null) adapter.notifyDataSetChanged();
-                })
-                .addOnFailureListener(e -> {
-                    Toast.makeText(this, "Failed to load change requests: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                });
+            if (tvEmptyRequests != null) {
+                tvEmptyRequests.setVisibility(requestList.isEmpty() ? View.VISIBLE : View.GONE);
+            }
+            if (adapter != null) adapter.notifyDataSetChanged();
+        }).addOnFailureListener(e ->
+                Toast.makeText(this, "Failed to load change requests: " + e.getMessage(), Toast.LENGTH_SHORT).show());
     }
 
     private void showSubmitRequestDialog() {
+        String normRole = PlatformSyncHelper.normalizeRole(currentUser != null ? currentUser.getRole() : "STUDENT");
+        boolean isStudent = "STUDENT".equals(normRole);
+        String collegeId = (currentUser != null && currentUser.getCollegeId() != null)
+                ? currentUser.getCollegeId().trim() : "COLLEGE_1789406176044";
+
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Request Profile or Academic Update");
+        builder.setTitle("Request Profile Change");
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(40, 16, 40, 16);
+        layout.setPadding(44, 20, 44, 16);
 
-        TextView tvInstructions = new TextView(this);
-        tvInstructions.setText("Changes to protected profile or academic records require administrative verification.");
-        tvInstructions.setTextSize(12.5f);
-        tvInstructions.setTextColor(0xFF546E7A);
-        layout.addView(tvInstructions);
-
-        TextView tvFieldLabel = new TextView(this);
-        tvFieldLabel.setText("\nSelect Field to Modify:");
-        tvFieldLabel.setTextSize(13f);
-        tvFieldLabel.setTypeface(null, android.graphics.Typeface.BOLD);
-        layout.addView(tvFieldLabel);
+        TextView tvQuestion = new TextView(this);
+        tvQuestion.setText("What information would you like to update?");
+        tvQuestion.setTextSize(14f);
+        tvQuestion.setTypeface(null, android.graphics.Typeface.BOLD);
+        tvQuestion.setTextColor(0xFF0D47A1);
+        layout.addView(tvQuestion);
 
         Spinner spField = new Spinner(this);
-        boolean isStudent = currentUser != null && User.ROLE_STUDENT.equalsIgnoreCase(currentUser.getRole());
-        List<String> fieldOptions = new ArrayList<>();
-        fieldOptions.add("Display Name");
-        fieldOptions.add("Contact Phone Number");
+        List<String> labels = new ArrayList<>();
+        List<String> keys = new ArrayList<>();
+        labels.add("Display Name");
+        keys.add("NAME");
+        labels.add("Phone Number");
+        keys.add("PHONE");
         if (isStudent) {
-            fieldOptions.add("Academic Progression (Semester & Section)");
+            labels.add("Progression / Semester");
+            keys.add("SEMESTER");
+            labels.add("Section");
+            keys.add("SECTION");
         }
-        fieldOptions.add("Profile Photo Link");
-        ArrayAdapter<String> fieldAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, fieldOptions);
-        spField.setAdapter(fieldAdapter);
+        spField.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, labels));
         layout.addView(spField);
 
-        TextView tvNewValLabel = new TextView(this);
-        tvNewValLabel.setText("\nEnter New Requested Value:");
-        tvNewValLabel.setTextSize(13f);
-        tvNewValLabel.setTypeface(null, android.graphics.Typeface.BOLD);
-        layout.addView(tvNewValLabel);
+        TextView tvCurrentVal = new TextView(this);
+        tvCurrentVal.setPadding(0, 14, 0, 8);
+        tvCurrentVal.setTextSize(12.5f);
+        tvCurrentVal.setTextColor(0xFF475569);
+        layout.addView(tvCurrentVal);
 
-        EditText etNewValue = new EditText(this);
-        etNewValue.setHint("e.g. Semester 6 - Section A, or new phone number");
-        layout.addView(etNewValue);
+        TextView tvInputPrompt = new TextView(this);
+        tvInputPrompt.setTextSize(13f);
+        tvInputPrompt.setTypeface(null, android.graphics.Typeface.BOLD);
+        layout.addView(tvInputPrompt);
+
+        EditText etTextInput = new EditText(this);
+        layout.addView(etTextInput);
+
+        Spinner spSemSelect = new Spinner(this);
+        List<String> semOpts = new ArrayList<>();
+        for (int s = 1; s <= 8; s++) semOpts.add("Semester " + s);
+        spSemSelect.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, semOpts));
+        spSemSelect.setVisibility(View.GONE);
+        layout.addView(spSemSelect);
+
+        Spinner spSecSelect = new Spinner(this);
+        List<String> validSecOpts = new ArrayList<>();
+        ArrayAdapter<String> secAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, validSecOpts);
+        spSecSelect.setAdapter(secAdapter);
+        spSecSelect.setVisibility(View.GONE);
+        layout.addView(spSecSelect);
+
+        // Fetch valid sections for this student's department + semester + college
+        if (isStudent) {
+            int mySem = PlatformSyncHelper.extractSemesterNumber(currentUser.getSemester());
+            String myDept = currentUser.getDepartmentId() != null ? currentUser.getDepartmentId().trim() : "";
+            FirebaseHelper.getSectionsRef().whereEqualTo("collegeId", collegeId).get().addOnSuccessListener(snaps -> {
+                validSecOpts.clear();
+                for (DocumentSnapshot sd : snaps.getDocuments()) {
+                    String sDept = sd.getString("departmentId");
+                    int sSem = PlatformSyncHelper.extractSemesterNumber(sd.get("semester"));
+                    boolean deptOk = myDept.isEmpty() || sDept == null || sDept.isEmpty() || myDept.equals(sDept);
+                    boolean semOk = mySem <= 0 || sSem <= 0 || mySem == sSem;
+                    if (deptOk && semOk) {
+                        String secName = sd.getString("sectionName");
+                        if (secName != null && !secName.trim().isEmpty() && !validSecOpts.contains(secName.trim())) {
+                            validSecOpts.add(secName.trim());
+                        }
+                    }
+                }
+                if (validSecOpts.isEmpty()) {
+                    validSecOpts.add("A");
+                    validSecOpts.add("B");
+                    validSecOpts.add("C");
+                }
+                secAdapter.notifyDataSetChanged();
+            });
+        }
+
+        spField.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                String k = keys.get(pos);
+                etTextInput.setVisibility(View.GONE);
+                spSemSelect.setVisibility(View.GONE);
+                spSecSelect.setVisibility(View.GONE);
+
+                if ("NAME".equals(k)) {
+                    tvCurrentVal.setText("Current Display Name: " + (currentUser.getName() != null ? currentUser.getName() : "Not set"));
+                    tvInputPrompt.setText("Enter your new name");
+                    etTextInput.setVisibility(View.VISIBLE);
+                    etTextInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME);
+                    etTextInput.setHint("Enter your new name");
+                    etTextInput.setText("");
+                } else if ("PHONE".equals(k)) {
+                    tvCurrentVal.setText("Current Phone Number: " + (currentUser.getPhone() != null && !currentUser.getPhone().isEmpty() ? currentUser.getPhone() : "Not set"));
+                    tvInputPrompt.setText("Enter your new phone number");
+                    etTextInput.setVisibility(View.VISIBLE);
+                    etTextInput.setInputType(InputType.TYPE_CLASS_PHONE);
+                    etTextInput.setHint("Enter 10-digit mobile number");
+                    etTextInput.setText("");
+                } else if ("SEMESTER".equals(k)) {
+                    tvCurrentVal.setText("Current Semester: " + (currentUser.getSemester() != null ? currentUser.getSemester() : "Not set"));
+                    tvInputPrompt.setText("Select your requested semester");
+                    spSemSelect.setVisibility(View.VISIBLE);
+                } else if ("SECTION".equals(k)) {
+                    tvCurrentVal.setText("Current Section: " + (currentUser.getSectionId() != null ? currentUser.getSectionId() : "Not set"));
+                    tvInputPrompt.setText("Enter or select your requested section");
+                    spSecSelect.setVisibility(View.VISIBLE);
+                }
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
 
         TextView tvReasonLabel = new TextView(this);
-        tvReasonLabel.setText("\nReason for Change:");
-        tvReasonLabel.setTextSize(13f);
-        tvReasonLabel.setTypeface(null, android.graphics.Typeface.BOLD);
+        tvReasonLabel.setText("\nAdditional explanation (optional)");
+        tvReasonLabel.setTextSize(12.5f);
         layout.addView(tvReasonLabel);
 
         EditText etReason = new EditText(this);
-        etReason.setHint("Provide reason for institutional record");
+        etReason.setHint("Additional explanation (optional)");
         layout.addView(etReason);
 
         builder.setView(layout);
+        builder.setPositiveButton("Submit Request", (dialog, which) -> {
+            int pos = spField.getSelectedItemPosition();
+            String fieldKey = keys.get(pos);
+            String fieldLabel = labels.get(pos);
+            String prevVal;
+            String newVal;
 
-        builder.setPositiveButton("SUBMIT REQUEST", (dialog, which) -> {
-            String selectedField = spField.getSelectedItem() != null ? spField.getSelectedItem().toString() : "Display Name";
-            String newVal = etNewValue.getText().toString().trim();
-            String reason = etReason.getText().toString().trim();
+            if ("NAME".equals(fieldKey)) {
+                prevVal = currentUser.getName() != null ? currentUser.getName() : "Not set";
+                newVal = etTextInput.getText().toString().trim();
+            } else if ("PHONE".equals(fieldKey)) {
+                prevVal = currentUser.getPhone() != null && !currentUser.getPhone().isEmpty() ? currentUser.getPhone() : "Not set";
+                newVal = etTextInput.getText().toString().trim();
+                String digits = newVal.replaceAll("[^0-9]", "");
+                if (digits.length() < 10 || digits.length() > 15) {
+                    Toast.makeText(this, "Please enter a valid 10-15 digit phone number.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+            } else if ("SEMESTER".equals(fieldKey)) {
+                prevVal = currentUser.getSemester() != null ? "Semester " + PlatformSyncHelper.extractSemesterNumber(currentUser.getSemester()) : "Not set";
+                newVal = spSemSelect.getSelectedItem() != null ? spSemSelect.getSelectedItem().toString() : "";
+            } else {
+                prevVal = currentUser.getSectionId() != null ? currentUser.getSectionId() : "Not set";
+                newVal = spSecSelect.getSelectedItem() != null ? spSecSelect.getSelectedItem().toString() : "";
+            }
 
-            if (newVal.isEmpty() || reason.isEmpty()) {
-                Toast.makeText(this, "Please enter both the requested value and reason.", Toast.LENGTH_SHORT).show();
+            if (newVal.isEmpty()) {
+                Toast.makeText(this, "Please enter or select your requested value.", Toast.LENGTH_SHORT).show();
                 return;
             }
 
-            String currentVal = "N/A";
-            if ("Display Name".equalsIgnoreCase(selectedField)) {
-                currentVal = currentUser.getName();
-            } else if ("Contact Phone Number".equalsIgnoreCase(selectedField)) {
-                currentVal = currentUser.getPhone() != null ? currentUser.getPhone() : "N/A";
-            } else if (selectedField.contains("Semester")) {
-                currentVal = "Sem " + (currentUser.getSemester() != null ? currentUser.getSemester() : "1") + " - Sec " + (currentUser.getSectionId() != null ? currentUser.getSectionId() : "A");
-            }
-
-            String collegeId = (currentUser != null && currentUser.getCollegeId() != null && !currentUser.getCollegeId().trim().isEmpty())
-                    ? currentUser.getCollegeId().trim() : "COLLEGE_1789406176044";
-            String uid = currentUser != null ? currentUser.getUid() : "USER_DEFAULT";
-            String userName = currentUser != null ? currentUser.getName() : "Requester";
-            String role = currentUser != null ? currentUser.getRole() : "STUDENT";
-
+            String approverTarget = "COLLEGE_ADMIN".equals(normRole) ? "OFFICIAL_OWNER" : "COLLEGE_ADMIN";
             String reqId = "PCR_" + System.currentTimeMillis();
-            ProfileChangeRequest pcr = new ProfileChangeRequest(reqId, collegeId, uid, userName, role, selectedField, currentVal, newVal, reason);
+            ProfileChangeRequest pcr = new ProfileChangeRequest(
+                    reqId,
+                    collegeId,
+                    currentUser.getUid(),
+                    currentUser.getName(),
+                    normRole,
+                    fieldLabel,
+                    prevVal,
+                    newVal,
+                    etReason.getText().toString().trim()
+            );
+            pcr.setUserEmail(currentUser.getEmail());
+            pcr.setCollegeName(currentUser.getCollegeName() != null ? currentUser.getCollegeName() : collegeId);
+            pcr.setApproverTarget(approverTarget);
+            pcr.setFieldKey(fieldKey);
 
             FirebaseHelper.getProfileChangeRequestsRef().document(reqId).set(pcr)
                     .addOnSuccessListener(aVoid -> {
-                        Toast.makeText(this, "Change request submitted successfully for admin approval.", Toast.LENGTH_LONG).show();
+                        dispatchNotification(
+                                "OFFICIAL_OWNER".equals(approverTarget) ? "ALL" : collegeId,
+                                approverTarget,
+                                null,
+                                null,
+                                "Profile Change Request: " + currentUser.getName(),
+                                currentUser.getName() + " (" + normRole + ") requested updating " + fieldLabel + " to \"" + newVal + "\"."
+                        );
+                        Toast.makeText(this, "Official Owner".equals(approverTarget) || "OFFICIAL_OWNER".equals(approverTarget)
+                                ? "Request sent to Official Owner."
+                                : "Request sent to your College Administrator.", Toast.LENGTH_LONG).show();
                         loadChangeRequests();
                     })
-                    .addOnFailureListener(e -> {
-                        Toast.makeText(this, "Failed to submit request: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                    });
+                    .addOnFailureListener(e ->
+                            Toast.makeText(this, "Failed: " + e.getMessage(), Toast.LENGTH_SHORT).show());
         });
-
-        builder.setNegativeButton("CANCEL", null);
+        builder.setNegativeButton("Cancel", null);
         builder.show();
     }
 
-    private void showAdminReviewDialog(ProfileChangeRequest request) {
+    private void showReviewDialog(ProfileChangeRequest request) {
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Review Profile Modification");
+        builder.setTitle("Review Profile Request");
 
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(40, 20, 40, 20);
+        StringBuilder sb = new StringBuilder();
+        sb.append("Requester: ").append(request.getUserName()).append(" (").append(request.getUserRole()).append(")\n");
+        if (request.getUserEmail() != null) sb.append("Email: ").append(request.getUserEmail()).append("\n");
+        if (request.getCollegeName() != null) sb.append("College: ").append(request.getCollegeName()).append("\n");
+        sb.append("Requested Field: ").append(request.getFieldName()).append("\n");
+        sb.append("Existing Value: ").append(request.getPreviousValue()).append("\n");
+        sb.append("Requested Value: ").append(request.getRequestedValue()).append("\n");
+        sb.append("Explanation: ").append(request.getReason() != null && !request.getReason().isEmpty() ? request.getReason() : "None").append("\n");
+        sb.append("Date: ").append(PlatformSyncHelper.formatTimestamp(request.getCreatedAt())).append("\n");
+        sb.append("Status: ").append(request.getStatus());
 
-        TextView tvDetails = new TextView(this);
-        tvDetails.setText("• Requester: " + request.getUserName() + " (" + request.getUserRole() + ")\n"
-                + "• UID: " + request.getUserUid() + "\n"
-                + "• Target Field: " + request.getFieldName() + "\n"
-                + "• Previous Value: " + request.getPreviousValue() + "\n"
-                + "• Requested Value: " + request.getRequestedValue() + "\n"
-                + "• Reason: " + request.getReason());
-        tvDetails.setTextSize(13.5f);
-        tvDetails.setTextColor(0xFF263238);
-        layout.addView(tvDetails);
-
-        builder.setView(layout);
-
-        builder.setPositiveButton("APPROVE & APPLY", (dialog, which) -> {
-            applyApprovedChange(request);
-        });
-
-        builder.setNegativeButton("REJECT", (dialog, which) -> {
-            rejectChangeRequest(request);
-        });
-
-        builder.setNeutralButton("CLOSE", null);
+        builder.setMessage(sb.toString());
+        if (ProfileChangeRequest.STATUS_PENDING.equalsIgnoreCase(request.getStatus())) {
+            builder.setPositiveButton("Approve & Apply", (d, w) -> applyApprovedChange(request));
+            builder.setNegativeButton("Reject", (d, w) -> promptRejectionReason(request));
+        }
+        builder.setNeutralButton("Close", null);
         builder.show();
     }
 
     private void applyApprovedChange(ProfileChangeRequest request) {
-        String reqId = request.getId();
+        String reqRole = PlatformSyncHelper.normalizeRole(request.getUserRole());
+        if ("COLLEGE_ADMIN".equals(reqRole) && !isOwner) {
+            Toast.makeText(this, "Only the Official Owner can approve College Admin requests.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!"COLLEGE_ADMIN".equals(reqRole) && !isAdmin) {
+            Toast.makeText(this, "Only the requester's College Admin can approve this request.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
         String uid = request.getUserUid();
-        String field = request.getFieldName();
         String newVal = request.getRequestedValue();
+        String fKey = request.getFieldKey() != null ? request.getFieldKey().toUpperCase(Locale.ROOT) : "";
+        String fName = request.getFieldName() != null ? request.getFieldName().toLowerCase(Locale.ROOT) : "";
 
         Map<String, Object> userUpdates = new HashMap<>();
         Map<String, Object> entityUpdates = new HashMap<>();
+        Map<String, Object> collegeUpdates = new HashMap<>();
+        userUpdates.put("updatedAt", System.currentTimeMillis());
 
-        if ("Display Name".equalsIgnoreCase(field)) {
+        if ("NAME".equals(fKey) || fName.contains("name")) {
             userUpdates.put("name", newVal);
             entityUpdates.put("name", newVal);
-        } else if ("Contact Phone Number".equalsIgnoreCase(field)) {
+            collegeUpdates.put("adminName", newVal);
+        } else if ("PHONE".equals(fKey) || fName.contains("phone")) {
             userUpdates.put("phone", newVal);
             entityUpdates.put("phone", newVal);
-        } else if (field.contains("Semester")) {
-            // E.g. "Semester 6 - Section A" or "6"
-            String cleanSem = newVal.replaceAll("[^0-9]", "");
-            int semInt = cleanSem.isEmpty() ? 1 : Integer.parseInt(cleanSem);
-            String sec = "A";
-            if (newVal.toUpperCase(Locale.ROOT).contains("SECTION B") || newVal.endsWith("B")) sec = "B";
-            else if (newVal.toUpperCase(Locale.ROOT).contains("SECTION C") || newVal.endsWith("C")) sec = "C";
-
+            collegeUpdates.put("contactPhone", newVal);
+        } else if ("SEMESTER".equals(fKey) || fName.contains("semester")) {
+            int semInt = PlatformSyncHelper.extractSemesterNumber(newVal);
+            if (semInt <= 0) semInt = 1;
             userUpdates.put("semester", String.valueOf(semInt));
-            userUpdates.put("sectionId", sec);
             entityUpdates.put("semester", semInt);
-            entityUpdates.put("section", sec);
-        } else if ("Profile Photo Link".equalsIgnoreCase(field)) {
-            userUpdates.put("photoUrl", newVal);
-            entityUpdates.put("photoUrl", newVal);
+        } else if ("SECTION".equals(fKey) || fName.contains("section")) {
+            String cleanSec = PlatformSyncHelper.normalizeSection(newVal);
+            userUpdates.put("sectionId", cleanSec);
+            entityUpdates.put("section", cleanSec);
+            entityUpdates.put("sectionName", cleanSec);
         }
 
-        // 1. Update users/{uid}
-        FirebaseHelper.getUsersRef().document(uid).update(userUpdates)
-                .addOnSuccessListener(aVoid -> {
-                    // 2. If student, update students collection as well
-                    if ("STUDENT".equalsIgnoreCase(request.getUserRole())) {
-                        FirebaseHelper.getStudentsRef().whereEqualTo("uid", uid).get()
-                                .addOnSuccessListener(sSnaps -> {
-                                    if (sSnaps != null && !sSnaps.isEmpty()) {
-                                        sSnaps.getDocuments().get(0).getReference().update(entityUpdates);
-                                    }
-                                });
+        FirebaseHelper.getUsersRef().document(uid).set(userUpdates, SetOptions.merge())
+                .addOnSuccessListener(unused -> {
+                    String cleanEmail = request.getUserEmail() != null ? request.getUserEmail().trim().toLowerCase(Locale.ROOT) : "";
+
+                    if ("STUDENT".equals(reqRole) && !entityUpdates.isEmpty()) {
+                        FirebaseHelper.getStudentsRef().whereEqualTo("collegeId", request.getCollegeId()).get().addOnSuccessListener(snaps -> {
+                            for (DocumentSnapshot d : snaps.getDocuments()) {
+                                boolean uidMatch = uid != null && uid.equals(d.getString("uid"));
+                                boolean emMatch = !cleanEmail.isEmpty() && cleanEmail.equalsIgnoreCase(String.valueOf(d.getString("email")));
+                                if (uidMatch || emMatch) d.getReference().set(entityUpdates, SetOptions.merge());
+                            }
+                        });
+                    } else if ("TEACHER".equals(reqRole) && !entityUpdates.isEmpty()) {
+                        FirebaseHelper.getFacultyRef().whereEqualTo("collegeId", request.getCollegeId()).get().addOnSuccessListener(snaps -> {
+                            for (DocumentSnapshot d : snaps.getDocuments()) {
+                                boolean uidMatch = uid != null && uid.equals(d.getString("uid"));
+                                boolean emMatch = !cleanEmail.isEmpty() && cleanEmail.equalsIgnoreCase(String.valueOf(d.getString("email")));
+                                if (uidMatch || emMatch) d.getReference().set(entityUpdates, SetOptions.merge());
+                            }
+                        });
+                    } else if ("COLLEGE_ADMIN".equals(reqRole) && !collegeUpdates.isEmpty() && request.getCollegeId() != null) {
+                        FirebaseHelper.getCollegesRef().document(request.getCollegeId()).set(collegeUpdates, SetOptions.merge());
                     }
 
-                    // 3. Update request status
-                    FirebaseHelper.getProfileChangeRequestsRef().document(reqId)
-                            .update("status", "APPROVED", "reviewedAt", System.currentTimeMillis())
-                            .addOnSuccessListener(v -> {
-                                // 4. Dispatch notification to user
-                                String notifId = "NOTIF_PCR_" + System.currentTimeMillis();
-                                NotificationItem notif = new NotificationItem(
-                                        notifId,
-                                        "Profile Update Approved",
-                                        "Your requested update for " + field + " has been approved and applied to your official record.",
-                                        "PROFILE_UPDATE_APPROVED",
-                                        request.getCollegeId(),
-                                        "DEPT_CSE",
-                                        request.getUserRole(),
-                                        String.valueOf(System.currentTimeMillis())
-                                );
-                                FirebaseHelper.getNotificationsRef().document(notifId).set(notif);
+                    Map<String, Object> reqUpd = new HashMap<>();
+                    reqUpd.put("status", ProfileChangeRequest.STATUS_APPROVED);
+                    reqUpd.put("reviewedAt", System.currentTimeMillis());
+                    reqUpd.put("reviewedByUid", currentUser != null ? currentUser.getUid() : "");
+                    reqUpd.put("reviewedByName", currentUser != null ? currentUser.getName() : "Reviewer");
 
-                                Toast.makeText(this, "Profile modification approved and applied to canonical record!", Toast.LENGTH_LONG).show();
+                    FirebaseHelper.getProfileChangeRequestsRef().document(request.getId())
+                            .set(reqUpd, SetOptions.merge())
+                            .addOnSuccessListener(v -> {
+                                dispatchNotification(
+                                        request.getCollegeId(),
+                                        reqRole,
+                                        uid,
+                                        cleanEmail,
+                                        "Profile Update Approved (" + request.getFieldName() + ")",
+                                        "Your requested update to \"" + newVal + "\" has been approved and applied to your profile."
+                                );
+                                Toast.makeText(this, "Approved and updated Firestore user profile!", Toast.LENGTH_LONG).show();
                                 loadChangeRequests();
                             });
                 })
-                .addOnFailureListener(e -> {
-                    Toast.makeText(this, "Failed to apply profile update: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                });
+                .addOnFailureListener(e ->
+                        Toast.makeText(this, "Failed to update profile: " + e.getMessage(), Toast.LENGTH_LONG).show());
     }
 
-    private void rejectChangeRequest(ProfileChangeRequest request) {
-        String reqId = request.getId();
-        FirebaseHelper.getProfileChangeRequestsRef().document(reqId)
-                .update("status", "REJECTED", "reviewedAt", System.currentTimeMillis())
-                .addOnSuccessListener(aVoid -> {
-                    String notifId = "NOTIF_PCR_REJ_" + System.currentTimeMillis();
-                    NotificationItem notif = new NotificationItem(
-                            notifId,
-                            "Profile Update Rejected",
-                            "Your requested update for " + request.getFieldName() + " was reviewed and rejected by the administration.",
-                            "PROFILE_UPDATE_REJECTED",
-                            request.getCollegeId(),
-                            "DEPT_CSE",
-                            request.getUserRole(),
-                            String.valueOf(System.currentTimeMillis())
-                    );
-                    FirebaseHelper.getNotificationsRef().document(notifId).set(notif);
+    private void promptRejectionReason(ProfileChangeRequest request) {
+        EditText etReason = new EditText(this);
+        etReason.setHint("Reason for declining this request");
+        new AlertDialog.Builder(this)
+                .setTitle("Reject Profile Change Request")
+                .setView(etReason)
+                .setPositiveButton("Confirm Reject", (d, w) -> {
+                    String reason = etReason.getText().toString().trim();
+                    if (reason.isEmpty()) reason = "Declined by reviewer.";
+                    Map<String, Object> upd = new HashMap<>();
+                    upd.put("status", ProfileChangeRequest.STATUS_REJECTED);
+                    upd.put("rejectionReason", reason);
+                    upd.put("adminDecisionNotes", reason);
+                    upd.put("reviewedAt", System.currentTimeMillis());
+                    upd.put("reviewedByUid", currentUser != null ? currentUser.getUid() : "");
+                    upd.put("reviewedByName", currentUser != null ? currentUser.getName() : "Reviewer");
 
-                    Toast.makeText(this, "Request marked as REJECTED.", Toast.LENGTH_SHORT).show();
-                    loadChangeRequests();
+                    final String finalReason = reason;
+                    FirebaseHelper.getProfileChangeRequestsRef().document(request.getId())
+                            .set(upd, SetOptions.merge())
+                            .addOnSuccessListener(aVoid -> {
+                                dispatchNotification(
+                                        request.getCollegeId(),
+                                        PlatformSyncHelper.normalizeRole(request.getUserRole()),
+                                        request.getUserUid(),
+                                        request.getUserEmail(),
+                                        "Profile Update Rejected (" + request.getFieldName() + ")",
+                                        "Your request to change " + request.getFieldName() + " was rejected. Reason: " + finalReason
+                                );
+                                Toast.makeText(this, "Request rejected and user notified.", Toast.LENGTH_SHORT).show();
+                                loadChangeRequests();
+                            });
                 })
-                .addOnFailureListener(e -> {
-                    Toast.makeText(this, "Failed to update request: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                });
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void dispatchNotification(String collegeId, String targetRole, String targetUserUid, String targetEmail, String title, String message) {
+        long now = System.currentTimeMillis();
+        String nId = "NOTIF_PCR_" + now + "_" + ((int) (Math.random() * 900 + 100));
+        Map<String, Object> notif = new HashMap<>();
+        notif.put("id", nId);
+        notif.put("collegeId", collegeId != null ? collegeId : "ALL");
+        notif.put("title", title);
+        notif.put("message", message);
+        notif.put("type", "IMPORTANT");
+        notif.put("category", "IMPORTANT");
+        notif.put("recipientRole", targetRole);
+        notif.put("targetRoles", Collections.singletonList(targetRole));
+        if (targetUserUid != null && !targetUserUid.isEmpty()) notif.put("targetUserUid", targetUserUid);
+        if (targetEmail != null && !targetEmail.isEmpty()) notif.put("customUserEmails", Collections.singletonList(targetEmail.trim().toLowerCase(Locale.ROOT)));
+        notif.put("senderName", currentUser != null ? currentUser.getName() : "CampusSchedulerAI");
+        notif.put("senderRole", currentUser != null ? PlatformSyncHelper.normalizeRole(currentUser.getRole()) : "SYSTEM");
+        notif.put("timestamp", String.valueOf(now));
+        notif.put("createdAt", now);
+        FirebaseHelper.getNotificationsRef().document(nId).set(notif);
     }
 }

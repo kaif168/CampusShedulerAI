@@ -1,21 +1,28 @@
 package com.campusscheduler.ai.models;
 
+import com.google.firebase.firestore.IgnoreExtraProperties;
 import java.io.Serializable;
 
+@IgnoreExtraProperties
 public class Assignment implements Serializable {
     private String id;
     private String assignmentId;
     private String collegeId;
     private String departmentId;
+    private String departmentName;
     private String teacherUid;
     private String facultyId;
     private String teacherName;
     private String subjectId;
+    private String subjectCode;
     private String subjectName;
     private String semesterId;
     private String semesterName;
+    private int semester;
     private String sectionId;
     private String sectionName;
+    private String section;
+    private String batch;
     private String title;
     private String description;
     private String startDate;
@@ -135,4 +142,19 @@ public class Assignment implements Serializable {
 
     public String getSubmissionInstructions() { return submissionInstructions; }
     public void setSubmissionInstructions(String submissionInstructions) { this.submissionInstructions = submissionInstructions; }
+
+    public String getDepartmentName() { return departmentName; }
+    public void setDepartmentName(String departmentName) { this.departmentName = departmentName; }
+
+    public String getSubjectCode() { return subjectCode; }
+    public void setSubjectCode(String subjectCode) { this.subjectCode = subjectCode; }
+
+    public int getSemester() { return semester; }
+    public void setSemester(int semester) { this.semester = semester; }
+
+    public String getSection() { return section != null ? section : sectionName; }
+    public void setSection(String section) { this.section = section; this.sectionName = section; this.sectionId = section; }
+
+    public String getBatch() { return batch; }
+    public void setBatch(String batch) { this.batch = batch; }
 }

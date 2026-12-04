@@ -359,6 +359,9 @@
         <activity
             android:name=".activities.CollegeRegistrationActivity"
             android:exported="false" />
+        <activity
+            android:name=".activities.FeedbackSupportActivity"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -586,6 +586,14 @@ public class AdminDashboardActivity extends AppCompatActivity
             openActivity(StudentNotificationActivity.class);
         } else if (itemId == R.id.nav_announcements) {
             openActivity(NotificationManagementActivity.class);
+        } else if (itemId == R.id.nav_admin_feedback) {
+            Intent intent = new Intent(this, FeedbackSupportActivity.class);
+            intent.putExtra(FeedbackSupportActivity.EXTRA_MANAGE_MODE, true);
+            startActivity(intent);
+        } else if (itemId == R.id.nav_submit_feedback) {
+            Intent intent = new Intent(this, FeedbackSupportActivity.class);
+            intent.putExtra(FeedbackSupportActivity.EXTRA_MANAGE_MODE, false);
+            startActivity(intent);
         } else if (itemId == R.id.nav_about) {
             openActivity(AboutActivity.class);
         } else if (itemId == R.id.nav_support) {

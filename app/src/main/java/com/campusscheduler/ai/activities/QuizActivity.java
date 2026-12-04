@@ -48,6 +48,9 @@ public class QuizActivity extends AppCompatActivity {
     private GenericAdapter<Quiz> adapter;
     private final List<Quiz> quizList = new ArrayList<>();
     private final Map<String, QuizAttempt> userAttempts = new HashMap<>();
+    private final List<com.campusscheduler.ai.utils.PlatformSyncHelper.TeacherAllocation> teacherAllocations = new ArrayList<>();
+    private final java.util.Set<String> allowedTeacherIds = new java.util.HashSet<>();
+    private boolean isTeacherUser = false;
     private User currentUser;
 
     @Override
@@ -67,6 +70,9 @@ public class QuizActivity extends AppCompatActivity {
             LocalAuthManager.saveUserSession(this, currentUser);
         }
 
+        isTeacherUser = User.ROLE_TEACHER.equalsIgnoreCase(currentUser.getRole())
+                || "FACULTY".equalsIgnoreCase(currentUser.getRole());
+
         btnBack = findViewById(R.id.btnBack);
         fabAddQuiz = findViewById(R.id.fabAddQuiz);
         rvQuizzes = findViewById(R.id.rvQuizzes);
@@ -74,7 +80,12 @@ public class QuizActivity extends AppCompatActivity {
         if (btnBack != null) btnBack.setOnClickListener(v -> finish());
 
         if (fabAddQuiz != null) {
-            fabAddQuiz.setOnClickListener(v -> showCreateQuizDialog());
+            if (isTeacherUser) {
+                fabAddQuiz.setVisibility(View.VISIBLE);
+                fabAddQuiz.setOnClickListener(v -> showCreateQuizDialog());
+            } else {
+                fabAddQuiz.setVisibility(View.GONE);
+            }
         }
 
         if (rvQuizzes != null) {
@@ -112,25 +123,62 @@ public class QuizActivity extends AppCompatActivity {
     private void loadQuizzes() {
         String collegeId = (currentUser != null && currentUser.getCollegeId() != null && !currentUser.getCollegeId().trim().isEmpty())
                 ? currentUser.getCollegeId() : LocalAuthManager.getSafeCollegeId(this, getIntent());
-        FirebaseHelper.getQuizzesRef().whereEqualTo("collegeId", collegeId).get()
-                .addOnSuccessListener(queryDocumentSnapshots -> {
-                    quizList.clear();
-                    if (queryDocumentSnapshots != null && !queryDocumentSnapshots.isEmpty()) {
-                        for (DocumentSnapshot doc : queryDocumentSnapshots) {
-                            Quiz q = doc.toObject(Quiz.class);
-                            if (q != null) {
-                                if (q.getId() == null || q.getId().isEmpty()) {
-                                    q.setId(doc.getId());
+
+        if (isTeacherUser) {
+            com.campusscheduler.ai.utils.PlatformSyncHelper.loadTeacherAllocations(collegeId, currentUser, (allocs, ids) -> {
+                teacherAllocations.clear();
+                teacherAllocations.addAll(allocs);
+                allowedTeacherIds.clear();
+                allowedTeacherIds.addAll(ids);
+
+                FirebaseHelper.getQuizzesRef().whereEqualTo("collegeId", collegeId).get()
+                        .addOnSuccessListener(queryDocumentSnapshots -> {
+                            quizList.clear();
+                            if (queryDocumentSnapshots != null && !queryDocumentSnapshots.isEmpty()) {
+                                for (DocumentSnapshot doc : queryDocumentSnapshots) {
+                                    String tUid = doc.getString("teacherUid");
+                                    String fId = doc.getString("facultyId");
+                                    boolean owned = (tUid != null && allowedTeacherIds.contains(tUid.trim()))
+                                            || (fId != null && allowedTeacherIds.contains(fId.trim()));
+                                    if (!owned) continue;
+
+                                    Quiz q = doc.toObject(Quiz.class);
+                                    if (q != null) {
+                                        if (q.getId() == null || q.getId().isEmpty()) q.setId(doc.getId());
+                                        quizList.add(q);
+                                    }
                                 }
-                                quizList.add(q);
+                            }
+                            loadUserAttempts();
+                        });
+            });
+            return;
+        }
+
+        com.campusscheduler.ai.utils.PlatformSyncHelper.resolveStudentContext(currentUser, ctx -> {
+            FirebaseHelper.getQuizzesRef().whereEqualTo("collegeId", ctx.collegeId).get()
+                    .addOnSuccessListener(queryDocumentSnapshots -> {
+                        quizList.clear();
+                        if (queryDocumentSnapshots != null && !queryDocumentSnapshots.isEmpty()) {
+                            for (DocumentSnapshot doc : queryDocumentSnapshots) {
+                                if (!com.campusscheduler.ai.utils.PlatformSyncHelper.isStudentEligibleForAssessment(doc, ctx)) {
+                                    continue;
+                                }
+                                Quiz q = doc.toObject(Quiz.class);
+                                if (q != null) {
+                                    if (q.getId() == null || q.getId().isEmpty()) {
+                                        q.setId(doc.getId());
+                                    }
+                                    quizList.add(q);
+                                }
                             }
                         }
-                    }
-                    loadUserAttempts();
-                })
-                .addOnFailureListener(e -> {
-                    UIUtils.showToast(this, "Failed to load quizzes: " + e.getMessage());
-                });
+                        loadUserAttempts();
+                    })
+                    .addOnFailureListener(e -> {
+                        UIUtils.showToast(this, "Failed to load quizzes: " + e.getMessage());
+                    });
+        });
     }
 
     private void loadUserAttempts() {
@@ -164,19 +212,36 @@ public class QuizActivity extends AppCompatActivity {
     // ============================================================
 
     private void showCreateQuizDialog() {
+        if (teacherAllocations.isEmpty()) {
+            UIUtils.showAlert(this, "No Allocated Subjects",
+                    "No subjects or sections are currently allocated to your faculty UID. Please contact your College Admin.");
+            return;
+        }
+
         ScrollView scroll = new ScrollView(this);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(40, 24, 40, 24);
         scroll.addView(layout);
 
-        EditText etTitle = new EditText(this);
-        etTitle.setHint("Quiz Title (e.g. Operating Systems Unit 1 Assessment)");
-        layout.addView(etTitle);
+        TextView tvAllocLabel = new TextView(this);
+        tvAllocLabel.setText("Allocated Subject & Section *");
+        tvAllocLabel.setTextColor(0xFF0D47A1);
+        tvAllocLabel.setTypeface(null, android.graphics.Typeface.BOLD);
+        layout.addView(tvAllocLabel);
 
-        EditText etSubject = new EditText(this);
-        etSubject.setHint("Subject Name / Code (e.g. BCS301 - OS)");
-        layout.addView(etSubject);
+        Spinner spAlloc = new Spinner(this);
+        List<String> allocLabels = new ArrayList<>();
+        for (com.campusscheduler.ai.utils.PlatformSyncHelper.TeacherAllocation al : teacherAllocations) {
+            allocLabels.add(al.getDisplayLabel());
+        }
+        ArrayAdapter<String> allocAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, allocLabels);
+        spAlloc.setAdapter(allocAdapter);
+        layout.addView(spAlloc);
+
+        EditText etTitle = new EditText(this);
+        etTitle.setHint("Quiz Title (e.g. Unit 1 Assessment)");
+        layout.addView(etTitle);
 
         EditText etDuration = new EditText(this);
         etDuration.setHint("Duration in Minutes (e.g. 30)");
@@ -185,24 +250,8 @@ public class QuizActivity extends AppCompatActivity {
         layout.addView(etDuration);
 
         EditText etDeadline = new EditText(this);
-        etDeadline.setHint("Deadline (e.g. 2026-10-31 17:00)");
+        etDeadline.setHint("Deadline (e.g. 2026-12-31 17:00)");
         layout.addView(etDeadline);
-
-        TextView tvAudience = new TextView(this);
-        tvAudience.setText("\nTarget Audience:");
-        tvAudience.setTextColor(0xFF0D47A1);
-        tvAudience.setTextSize(13f);
-        layout.addView(tvAudience);
-
-        Spinner spAudience = new Spinner(this);
-        String[] audiences = {"Entire Class (All Sections)", "Section A", "Section B", "Individual Student (USN)"};
-        ArrayAdapter<String> audAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, audiences);
-        spAudience.setAdapter(audAdapter);
-        layout.addView(spAudience);
-
-        EditText etTargetDetail = new EditText(this);
-        etTargetDetail.setHint("Target Details (Section or Student USN)");
-        layout.addView(etTargetDetail);
 
         TextView tvQuestionsHeader = new TextView(this);
         tvQuestionsHeader.setText("\nQuestions for this Quiz:");
@@ -244,15 +293,17 @@ public class QuizActivity extends AppCompatActivity {
         layout.addView(etMcqRaw);
 
         new AlertDialog.Builder(this)
-                .setTitle("Create MCQ Assessment")
+                .setTitle("Create Section-Restricted MCQ Quiz")
                 .setView(scroll)
                 .setPositiveButton("PUBLISH QUIZ", (dialog, which) -> {
+                    int allocPos = spAlloc.getSelectedItemPosition();
+                    com.campusscheduler.ai.utils.PlatformSyncHelper.TeacherAllocation alloc =
+                            (allocPos >= 0 && allocPos < teacherAllocations.size()) ? teacherAllocations.get(allocPos) : null;
+                    if (alloc == null) return;
+
                     String title = etTitle.getText().toString().trim();
-                    String subject = etSubject.getText().toString().trim();
                     String durStr = etDuration.getText().toString().trim();
                     String deadline = etDeadline.getText().toString().trim();
-                    String audChoice = audiences[spAudience.getSelectedItemPosition()];
-                    String targetDetail = etTargetDetail.getText().toString().trim();
                     String rawMcq = etMcqRaw.getText().toString().trim();
 
                     if (title.isEmpty()) {
@@ -283,30 +334,24 @@ public class QuizActivity extends AppCompatActivity {
 
                     String collegeId = currentUser != null && currentUser.getCollegeId() != null ?
                             currentUser.getCollegeId() : LocalAuthManager.getSafeCollegeId(this, getIntent());
-                    String deptId = currentUser != null && currentUser.getDepartmentId() != null ?
-                            currentUser.getDepartmentId() : "DEPT_CSE";
                     String quizId = "QUIZ_" + System.currentTimeMillis();
 
-                    Quiz quiz = new Quiz(quizId, collegeId, deptId, "SUB_" + System.currentTimeMillis(), title, duration);
-                    quiz.setSubjectName(subject.isEmpty() ? "Course Quiz" : subject);
+                    Quiz quiz = new Quiz(quizId, collegeId, alloc.departmentId, alloc.subjectId, title, duration);
+                    quiz.setDepartmentName(alloc.departmentName);
+                    quiz.setSubjectCode(alloc.subjectCode);
+                    quiz.setSubjectName(alloc.subjectName);
+                    quiz.setSemester(alloc.semester);
+                    quiz.setSection(alloc.section);
+                    quiz.setBatch(alloc.batch != null ? alloc.batch : "ALL");
+                    quiz.setTeacherUid(currentUser != null ? currentUser.getUid() : "");
+                    quiz.setFacultyId(alloc.facultyId);
+                    quiz.setTeacherName(currentUser != null ? currentUser.getName() : "Faculty");
                     quiz.setQuestions(finalQuestions);
                     quiz.setDeadline(deadline);
                     quiz.setTotalMarks(totalMarks);
                     quiz.setCreatedBy(currentUser != null ? currentUser.getName() : "Faculty");
-
-                    if (audChoice.contains("Section A")) {
-                        quiz.setTargetAudience("SECTION");
-                        quiz.setTargetValue("A");
-                    } else if (audChoice.contains("Section B")) {
-                        quiz.setTargetAudience("SECTION");
-                        quiz.setTargetValue("B");
-                    } else if (audChoice.contains("Individual")) {
-                        quiz.setTargetAudience("STUDENT");
-                        quiz.setTargetValue(targetDetail);
-                    } else {
-                        quiz.setTargetAudience("ALL");
-                        quiz.setTargetValue("All");
-                    }
+                    quiz.setTargetAudience("SECTION");
+                    quiz.setTargetValue(alloc.section);
 
                     saveQuizToFirestore(quiz);
                 })

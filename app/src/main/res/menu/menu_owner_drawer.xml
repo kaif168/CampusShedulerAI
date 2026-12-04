@@ -27,6 +27,14 @@
             android:icon="@android:drawable/ic_menu_save"
             android:title="Subscriptions &amp; Payments" />
         <item
+            android:id="@+id/nav_owner_profile_requests"
+            android:icon="@android:drawable/ic_menu_edit"
+            android:title="Admin Profile Requests" />
+        <item
+            android:id="@+id/nav_owner_feedback"
+            android:icon="@android:drawable/ic_dialog_email"
+            android:title="Admin Feedback &amp; Support" />
+        <item
             android:id="@+id/nav_platform_updates"
             android:icon="@android:drawable/ic_menu_info_details"
             android:title="Global Broadcasts &amp; Updates" />

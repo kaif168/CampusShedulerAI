@@ -56,8 +56,10 @@ public class SubjectActivity extends AppCompatActivity {
     private final List<Subject> allSubjectsList = new ArrayList<>();
     private final List<Subject> filteredSubjectsList = new ArrayList<>();
     private final List<Department> departmentList = new ArrayList<>();
+    private final java.util.Map<String, com.campusscheduler.ai.utils.PlatformSyncHelper.TeacherAllocation> teacherAllocMap = new java.util.HashMap<>();
 
     private User currentUser;
+    private boolean isTeacherOnly = false;
     private String selectedDeptFilter = "All Departments";
     private int selectedSemFilter = 0; // 0 = All
     private String searchQuery = "";
@@ -68,8 +70,14 @@ public class SubjectActivity extends AppCompatActivity {
         setContentView(R.layout.activity_subject);
 
         currentUser = LocalAuthManager.getCurrentLocalUser(this);
+        isTeacherOnly = currentUser != null &&
+                (User.ROLE_TEACHER.equalsIgnoreCase(currentUser.getRole()) || "FACULTY".equalsIgnoreCase(currentUser.getRole()));
 
         initializeViews();
+        if (isTeacherOnly) {
+            if (btnAddSubjectHeader != null) btnAddSubjectHeader.setVisibility(View.GONE);
+            if (fabAddSubject != null) fabAddSubject.setVisibility(View.GONE);
+        }
         setupRecyclerView();
         setupListeners();
 
@@ -147,12 +155,31 @@ public class SubjectActivity extends AppCompatActivity {
 
             View btnEdit = holder.getView(R.id.btnEditSubject);
             if (btnEdit != null) {
-                btnEdit.setOnClickListener(v -> showAddEditSubjectDialog(item));
+                if (isTeacherOnly) {
+                    btnEdit.setVisibility(View.GONE);
+                } else {
+                    btnEdit.setVisibility(View.VISIBLE);
+                    btnEdit.setOnClickListener(v -> showAddEditSubjectDialog(item));
+                }
             }
 
             View btnDelete = holder.getView(R.id.btnDeleteSubject);
             if (btnDelete != null) {
-                btnDelete.setOnClickListener(v -> confirmSafeDeleteSubject(item));
+                if (isTeacherOnly) {
+                    btnDelete.setVisibility(View.GONE);
+                } else {
+                    btnDelete.setVisibility(View.VISIBLE);
+                    btnDelete.setOnClickListener(v -> confirmSafeDeleteSubject(item));
+                }
+            }
+
+            if (isTeacherOnly && tvHours != null) {
+                com.campusscheduler.ai.utils.PlatformSyncHelper.TeacherAllocation al = teacherAllocMap.get(item.getId());
+                if (al != null) {
+                    String batchStr = (al.batch != null && !al.batch.isEmpty() && !"ALL".equalsIgnoreCase(al.batch))
+                            ? (" • " + al.batch) : "";
+                    tvHours.setText("Sec " + al.section + batchStr + " • " + (al.academicYear != null ? al.academicYear : "2026-27"));
+                }
             }
 
             holder.itemView.setOnClickListener(v -> showSubjectDetailsDialog(item));
@@ -244,6 +271,40 @@ public class SubjectActivity extends AppCompatActivity {
     private void loadSubjects() {
         String collegeId = currentUser != null && currentUser.getCollegeId() != null
                 ? currentUser.getCollegeId() : "HKBK_COLLEGE";
+
+        if (isTeacherOnly) {
+            if (tvSubjectCount != null) {
+                tvSubjectCount.setText("Loading your allocated subjects...");
+            }
+            com.campusscheduler.ai.utils.PlatformSyncHelper.loadTeacherAllocations(collegeId, currentUser, (allocations, allowedIds) -> {
+                allSubjectsList.clear();
+                teacherAllocMap.clear();
+                for (com.campusscheduler.ai.utils.PlatformSyncHelper.TeacherAllocation al : allocations) {
+                    Subject s = new Subject();
+                    String keyId = al.key;
+                    s.setId(keyId);
+                    s.setCollegeId(collegeId);
+                    s.setDepartmentId(al.departmentId);
+                    s.setDepartmentName(al.departmentName != null ? al.departmentName : "Assigned Department");
+                    s.setCode(al.subjectCode != null && !al.subjectCode.isEmpty() ? al.subjectCode : "SUB");
+                    s.setName(al.subjectName);
+                    s.setSemester(al.semester);
+                    s.setType(al.isLab ? "Lab" : "Theory");
+                    s.setLab(al.isLab);
+                    s.setStatus("ACTIVE");
+                    s.setCredits(al.isLab ? 2 : 4);
+                    s.setWeeklyHoursRequired(Math.max(1, al.slotsCount));
+                    teacherAllocMap.put(keyId, al);
+                    allSubjectsList.add(s);
+                }
+                applyFilters();
+                if (tvEmptyState != null && allSubjectsList.isEmpty()) {
+                    tvEmptyState.setVisibility(View.VISIBLE);
+                    tvEmptyState.setText("No subject allocations found for your account.");
+                }
+            });
+            return;
+        }
 
         if (tvSubjectCount != null) {
             tvSubjectCount.setText("Loading subjects from Cloud Firestore...");
@@ -520,8 +581,23 @@ public class SubjectActivity extends AppCompatActivity {
         sb.append("Credits: ").append(subject.getCredits()).append("\n");
         sb.append("Weekly Teaching Hours: ").append(subject.getWeeklyHoursRequired()).append(" hours/week\n");
         sb.append("Status: ").append(subject.getStatus()).append("\n");
-        sb.append("Firestore Doc ID: ").append(subject.getId());
+        if (isTeacherOnly) {
+            com.campusscheduler.ai.utils.PlatformSyncHelper.TeacherAllocation al = teacherAllocMap.get(subject.getId());
+            if (al != null) {
+                sb.append("\nAssigned Section: ").append(al.section).append("\n");
+                if (al.batch != null && !al.batch.isEmpty()) {
+                    sb.append("Assigned Batch: ").append(al.batch).append("\n");
+                }
+                sb.append("Academic Year: ").append(al.academicYear != null ? al.academicYear : "2026-27").append("\n");
+                sb.append("Teacher: ").append(al.teacherName != null ? al.teacherName : currentUser.getName());
+            }
+            builder.setMessage(sb.toString());
+            builder.setNegativeButton("Close", null);
+            builder.show();
+            return;
+        }
 
+        sb.append("Firestore Doc ID: ").append(subject.getId());
         builder.setMessage(sb.toString());
         builder.setPositiveButton("Edit", (dialog, which) -> showAddEditSubjectDialog(subject));
         builder.setNegativeButton("Close", null);

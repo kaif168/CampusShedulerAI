@@ -29,9 +29,11 @@ public class StudentAttendanceActivity extends AppCompatActivity {
 
     private ImageButton btnAttendanceBack;
     private TextView tvOverallPercent, tvOverallSessions;
-    private RecyclerView rvSubjectAttendance;
+    private RecyclerView rvSubjectAttendance, rvAttendanceHistory;
     private List<StudentAttendanceAdapter.AttendanceItem> attendanceList = new ArrayList<>();
+    private final List<AttendanceRecord> historyList = new ArrayList<>();
     private StudentAttendanceAdapter adapter;
+    private com.campusscheduler.ai.adapters.GenericAdapter<AttendanceRecord> historyAdapter;
     private User currentUser;
 
     @Override
@@ -45,6 +47,7 @@ public class StudentAttendanceActivity extends AppCompatActivity {
         tvOverallPercent = findViewById(R.id.tvOverallPercent);
         tvOverallSessions = findViewById(R.id.tvOverallSessions);
         rvSubjectAttendance = findViewById(R.id.rvSubjectAttendance);
+        rvAttendanceHistory = findViewById(R.id.rvAttendanceHistory);
 
         if (btnAttendanceBack != null) {
             btnAttendanceBack.setOnClickListener(v -> finish());
@@ -54,6 +57,16 @@ public class StudentAttendanceActivity extends AppCompatActivity {
             rvSubjectAttendance.setLayoutManager(new LinearLayoutManager(this));
             adapter = new StudentAttendanceAdapter(attendanceList, this::showBreakdownDialog);
             rvSubjectAttendance.setAdapter(adapter);
+        }
+
+        if (rvAttendanceHistory != null) {
+            rvAttendanceHistory.setLayoutManager(new LinearLayoutManager(this));
+            historyAdapter = new com.campusscheduler.ai.adapters.GenericAdapter<>(historyList, (rec, holder) -> {
+                String st = rec.isPresent() || "PRESENT".equalsIgnoreCase(rec.getStatus()) ? "PRESENT" : "ABSENT";
+                holder.setText(R.id.tvTitle, (rec.getSubjectName() != null ? rec.getSubjectName() : "Class") + " — [" + st + "]");
+                holder.setText(R.id.tvSubtitle, "Date: " + (rec.getDate() != null ? rec.getDate() : "Recorded"));
+            }, R.layout.item_generic);
+            rvAttendanceHistory.setAdapter(historyAdapter);
         }
 
         loadStudentAttendanceFromFirestore();
@@ -95,11 +108,13 @@ public class StudentAttendanceActivity extends AppCompatActivity {
 
     private void processAttendanceSnapshots(List<DocumentSnapshot> docs) {
         attendanceList.clear();
+        historyList.clear();
         Map<String, int[]> subjectMap = new HashMap<>(); // subject -> [attended, total]
 
         for (DocumentSnapshot doc : docs) {
             AttendanceRecord rec = doc.toObject(AttendanceRecord.class);
             if (rec != null) {
+                historyList.add(rec);
                 String sub = rec.getSubjectName() != null ? rec.getSubjectName() : "General Coursework";
                 if (!subjectMap.containsKey(sub)) {
                     subjectMap.put(sub, new int[]{0, 0});
@@ -109,6 +124,12 @@ public class StudentAttendanceActivity extends AppCompatActivity {
                 if (rec.isPresent()) stats[0]++; // attended
             }
         }
+
+        java.util.Collections.sort(historyList, (a, b) -> {
+            String d1 = a.getDate() != null ? a.getDate() : "";
+            String d2 = b.getDate() != null ? b.getDate() : "";
+            return d2.compareTo(d1);
+        });
 
         int grandAttended = 0;
         int grandTotal = 0;
@@ -125,9 +146,11 @@ public class StudentAttendanceActivity extends AppCompatActivity {
         }
 
         double overallPct = grandTotal > 0 ? (grandAttended * 100.0) / grandTotal : 100.0;
+        int grandAbsent = Math.max(0, grandTotal - grandAttended);
+        String standing = overallPct >= 75.0 ? "Regular" : "Low (<75%)";
 
         if (tvOverallPercent != null) {
-            tvOverallPercent.setText(String.format("%.2f%%", overallPct));
+            tvOverallPercent.setText(String.format("%.2f%% (%s)", overallPct, standing));
             if (overallPct < 75.0) {
                 tvOverallPercent.setTextColor(0xFFC62828); // Red alert for shortage
             } else {
@@ -136,15 +159,16 @@ public class StudentAttendanceActivity extends AppCompatActivity {
         }
 
         if (tvOverallSessions != null) {
-            String summary = grandAttended + " of " + grandTotal + " sessions attended";
+            String summary = "Total: " + grandTotal + " | Attended: " + grandAttended + " | Absent: " + grandAbsent;
             if (overallPct < 75.0) {
                 int required = calculateRequiredSessionsToReach75(grandAttended, grandTotal);
-                summary += " | SHORTAGE ALERT (<75%). Attend next " + required + " consecutive classes.";
+                summary += " | SHORTAGE: Attend next " + required + " consecutive classes.";
             }
             tvOverallSessions.setText(summary);
         }
 
         if (adapter != null) adapter.notifyDataSetChanged();
+        if (historyAdapter != null) historyAdapter.notifyDataSetChanged();
     }
 
     private int calculateRequiredSessionsToReach75(int attended, int total) {
@@ -164,7 +188,9 @@ public class StudentAttendanceActivity extends AppCompatActivity {
             tvOverallSessions.setText("No attendance records available");
         }
         attendanceList.clear();
+        historyList.clear();
         if (adapter != null) adapter.notifyDataSetChanged();
+        if (historyAdapter != null) historyAdapter.notifyDataSetChanged();
     }
 
     private void showBreakdownDialog(StudentAttendanceAdapter.AttendanceItem item) {

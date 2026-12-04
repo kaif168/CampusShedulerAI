@@ -64,18 +64,22 @@ public class StudentResourceActivity extends AppCompatActivity {
     }
 
     private void loadResources() {
-        String collegeId = currentUser != null ? currentUser.getCollegeId() : null;
-        FirebaseHelper.getResourcesRef().whereEqualTo("collegeId", collegeId).get()
-                .addOnSuccessListener(queryDocumentSnapshots -> {
-                    resourceList.clear();
-                    for (var doc : queryDocumentSnapshots) {
-                        ResourceItem r = doc.toObject(ResourceItem.class);
-                        if (r != null) resourceList.add(r);
-                    }
+        com.campusscheduler.ai.utils.PlatformSyncHelper.resolveStudentContext(currentUser, ctx -> {
+            FirebaseHelper.getResourcesRef().whereEqualTo("collegeId", ctx.collegeId).get()
+                    .addOnSuccessListener(queryDocumentSnapshots -> {
+                        resourceList.clear();
+                        for (var doc : queryDocumentSnapshots) {
+                            if (!com.campusscheduler.ai.utils.PlatformSyncHelper.isStudentEligibleForAssessment(doc, ctx)) {
+                                continue;
+                            }
+                            ResourceItem r = doc.toObject(ResourceItem.class);
+                            if (r != null) resourceList.add(r);
+                        }
                     if (resourceList.isEmpty()) {
                         UIUtils.showToast(StudentResourceActivity.this, "No resources available.");
                     }
                     adapter.notifyDataSetChanged();
                 });
+        });
     }
 }

@@ -48,15 +48,19 @@ public class CourseWorkActivity extends AppCompatActivity {
     }
 
     private void loadCourseWork() {
-        String collegeId = currentUser != null ? currentUser.getCollegeId() : null;
-        FirebaseHelper.getAssignmentsRef().whereEqualTo("collegeId", collegeId).get()
-                .addOnSuccessListener(queryDocumentSnapshots -> {
-                    courseWorkList.clear();
-                    for (var doc : queryDocumentSnapshots) {
-                        Assignment a = doc.toObject(Assignment.class);
-                        if (a != null) courseWorkList.add(a);
-                    }
-                    adapter.notifyDataSetChanged();
-                });
+        com.campusscheduler.ai.utils.PlatformSyncHelper.resolveStudentContext(currentUser, ctx -> {
+            FirebaseHelper.getAssignmentsRef().whereEqualTo("collegeId", ctx.collegeId).get()
+                    .addOnSuccessListener(queryDocumentSnapshots -> {
+                        courseWorkList.clear();
+                        for (var doc : queryDocumentSnapshots) {
+                            if (!com.campusscheduler.ai.utils.PlatformSyncHelper.isStudentEligibleForAssessment(doc, ctx)) {
+                                continue;
+                            }
+                            Assignment a = doc.toObject(Assignment.class);
+                            if (a != null) courseWorkList.add(a);
+                        }
+                        adapter.notifyDataSetChanged();
+                    });
+        });
     }
 }

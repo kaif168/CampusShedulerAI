@@ -14,6 +14,7 @@ import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.firestore.SetOptions;
 import com.google.firebase.firestore.WriteBatch;
 
@@ -22,10 +23,12 @@ import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -73,6 +76,12 @@ public class PlatformSyncHelper {
         String userRole = normalizeRole(user.getRole());
         String userCollegeId = user.getCollegeId() != null ? user.getCollegeId().trim() : "";
         String userEmail = user.getEmail() != null ? user.getEmail().trim().toLowerCase(Locale.ROOT) : "";
+
+        // Private single-user targeted alert (profile approvals, feedback status updates)
+        String targetUid = doc.getString("targetUserUid");
+        if (targetUid != null && !targetUid.trim().isEmpty()) {
+            return user.getUid() != null && targetUid.trim().equals(user.getUid().trim());
+        }
 
         // Custom emails targeting
         Object customObj = doc.get("customUserEmails");
@@ -385,5 +394,395 @@ public class PlatformSyncHelper {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    // =====================================================================
+    // TIME-BASED GREETINGS (5AM-11:59AM | 12PM-4:59PM | 5PM-8:59PM | 9PM-4:59AM)
+    // =====================================================================
+
+    public static String getTimeGreetingText() {
+        int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        if (h >= 5 && h < 12) return "Good Morning";
+        if (h >= 12 && h < 17) return "Good Afternoon";
+        if (h >= 17 && h < 21) return "Good Evening";
+        return "Good Night";
+    }
+
+    public static int extractSemesterNumber(Object rawSem) {
+        if (rawSem == null) return 0;
+        if (rawSem instanceof Number) return ((Number) rawSem).intValue();
+        String s = rawSem.toString().trim();
+        if (s.isEmpty()) return 0;
+        String digits = s.replaceAll("[^0-9]", "");
+        if (!digits.isEmpty()) {
+            try {
+                return Integer.parseInt(digits);
+            } catch (Exception ignored) {}
+        }
+        String up = s.toUpperCase(Locale.ROOT);
+        if (up.contains("VIII")) return 8;
+        if (up.contains("VII")) return 7;
+        if (up.contains("VI")) return 6;
+        if (up.contains("IV")) return 4;
+        if (up.contains("V")) return 5;
+        if (up.contains("III")) return 3;
+        if (up.contains("II")) return 2;
+        if (up.contains("I")) return 1;
+        return 0;
+    }
+
+    public static String normalizeSection(String sec) {
+        if (sec == null) return "";
+        String s = sec.trim();
+        if (s.toLowerCase(Locale.ROOT).startsWith("section")) s = s.substring(7).trim();
+        else if (s.toLowerCase(Locale.ROOT).startsWith("sec")) s = s.substring(3).trim();
+        return s.replaceAll("[^a-zA-Z0-9]", "").toUpperCase(Locale.ROOT);
+    }
+
+    // =====================================================================
+    // UID-VERIFIED TEACHER SUBJECT ALLOCATION & STUDENT ELIGIBILITY
+    // =====================================================================
+
+    public static class TeacherAllocation {
+        public String key;
+        public String collegeId;
+        public String departmentId;
+        public String departmentName;
+        public String subjectId;
+        public String subjectCode;
+        public String subjectName;
+        public int semester;
+        public String section;
+        public String batch;
+        public String academicYear;
+        public String facultyId;
+        public String teacherUid;
+        public String teacherName;
+        public String roomNumber;
+        public boolean isLab;
+        public int slotsCount;
+
+        public String getDisplayLabel() {
+            StringBuilder sb = new StringBuilder();
+            sb.append(subjectName != null ? subjectName : "Subject");
+            if (subjectCode != null && !subjectCode.isEmpty()) sb.append(" (").append(subjectCode).append(")");
+            sb.append(" — Sem ").append(semester > 0 ? semester : "-").append(" Sec ").append(section != null ? section : "A");
+            if (batch != null && !batch.isEmpty() && !"ALL".equalsIgnoreCase(batch)) {
+                sb.append(" [").append(batch).append("]");
+            }
+            return sb.toString();
+        }
+    }
+
+    public interface AllocationCallback {
+        void onLoaded(List<TeacherAllocation> allocations, Set<String> allowedTeacherIds);
+    }
+
+    public static void loadTeacherAllocations(String collegeId, User user, AllocationCallback cb) {
+        if (user == null || collegeId == null) {
+            if (cb != null) cb.onLoaded(new ArrayList<>(), new HashSet<>());
+            return;
+        }
+        Task<QuerySnapshot> facTask = FirebaseHelper.getFacultyRef().whereEqualTo("collegeId", collegeId).get();
+        Task<QuerySnapshot> caTask = FirebaseHelper.getClassAssignmentsRef().whereEqualTo("collegeId", collegeId).get();
+        Task<QuerySnapshot> csTask = FirebaseHelper.getClassSessionsRef().whereEqualTo("collegeId", collegeId).get();
+        Task<QuerySnapshot> ttTask = FirebaseHelper.getTimetablesRef().whereEqualTo("collegeId", collegeId).get();
+        Task<QuerySnapshot> subTask = FirebaseHelper.getSubjectsRef().whereEqualTo("collegeId", collegeId).get();
+
+        Tasks.whenAllComplete(facTask, caTask, csTask, ttTask, subTask).addOnSuccessListener(t -> {
+            Set<String> allowedIds = new HashSet<>();
+            if (user.getUid() != null && !user.getUid().trim().isEmpty()) allowedIds.add(user.getUid().trim());
+            String userEmail = user.getEmail() != null ? user.getEmail().trim().toLowerCase(Locale.ROOT) : "";
+
+            if (facTask.isSuccessful() && facTask.getResult() != null) {
+                for (DocumentSnapshot fd : facTask.getResult().getDocuments()) {
+                    String fUid = fd.getString("uid");
+                    String fEm = fd.getString("email");
+                    boolean uidMatch = user.getUid() != null && user.getUid().trim().equals(fUid != null ? fUid.trim() : "");
+                    boolean emMatch = !userEmail.isEmpty() && fEm != null && userEmail.equals(fEm.trim().toLowerCase(Locale.ROOT));
+                    if (uidMatch || emMatch) {
+                        allowedIds.add(fd.getId().trim());
+                        if (fd.getString("id") != null) allowedIds.add(fd.getString("id").trim());
+                        if (fUid != null && !fUid.trim().isEmpty()) allowedIds.add(fUid.trim());
+                    }
+                }
+            }
+
+            Map<String, DocumentSnapshot> subById = new HashMap<>();
+            Map<String, DocumentSnapshot> subByName = new HashMap<>();
+            if (subTask.isSuccessful() && subTask.getResult() != null) {
+                for (DocumentSnapshot sd : subTask.getResult().getDocuments()) {
+                    subById.put(sd.getId(), sd);
+                    String idField = sd.getString("id");
+                    if (idField != null) subById.put(idField, sd);
+                    String nm = sd.getString("name");
+                    if (nm == null) nm = sd.getString("subjectName");
+                    if (nm != null) subByName.put(nm.trim().toLowerCase(Locale.ROOT), sd);
+                }
+            }
+
+            Map<String, TeacherAllocation> map = new LinkedHashMap<>();
+
+            // 1. ClassAssignments
+            if (caTask.isSuccessful() && caTask.getResult() != null) {
+                for (DocumentSnapshot d : caTask.getResult().getDocuments()) {
+                    if (!matchesTeacherDoc(d.getString("teacherUid"), d.getString("facultyId"), d.getString("teacherName"), d.getString("facultyName"), user, allowedIds)) continue;
+                    String sId = d.getString("subjectId");
+                    String sName = d.getString("subjectName");
+                    DocumentSnapshot subMeta = (sId != null ? subById.get(sId) : null);
+                    if (subMeta == null && sName != null) subMeta = subByName.get(sName.trim().toLowerCase(Locale.ROOT));
+
+                    int sem = extractSemesterNumber(d.get("semester"));
+                    if (sem <= 0 && subMeta != null) sem = extractSemesterNumber(subMeta.get("semester"));
+                    String sec = normalizeSection(d.getString("sectionName") != null ? d.getString("sectionName") : (d.getString("section") != null ? d.getString("section") : d.getString("sectionId")));
+                    if (sec.isEmpty()) sec = "A";
+                    String batch = d.getString("batch") != null ? d.getString("batch").trim().toUpperCase(Locale.ROOT) : "ALL";
+                    upsertAllocation(map, subMeta, sId, sName, d.getString("subjectCode"), d.getString("departmentId"), d.getString("departmentName"), sem, sec, batch, d.getString("academicYear"), d.getString("facultyId"), user, d.getString("roomName"), String.valueOf(d.getString("classType")).toLowerCase(Locale.ROOT).contains("lab"), 0);
+                }
+            }
+
+            // 2. ClassSessions
+            boolean hasSessions = false;
+            if (csTask.isSuccessful() && csTask.getResult() != null) {
+                for (DocumentSnapshot d : csTask.getResult().getDocuments()) {
+                    if (!matchesTeacherDoc(d.getString("teacherUid"), d.getString("facultyId"), d.getString("teacherName"), d.getString("facultyName"), user, allowedIds)) continue;
+                    hasSessions = true;
+                    String sId = d.getString("subjectId");
+                    String sName = d.getString("subjectName");
+                    DocumentSnapshot subMeta = (sId != null ? subById.get(sId) : null);
+                    if (subMeta == null && sName != null) subMeta = subByName.get(sName.trim().toLowerCase(Locale.ROOT));
+
+                    int sem = extractSemesterNumber(d.get("semester"));
+                    if (sem <= 0 && subMeta != null) sem = extractSemesterNumber(subMeta.get("semester"));
+                    String sec = normalizeSection(d.getString("sectionName") != null ? d.getString("sectionName") : (d.getString("section") != null ? d.getString("section") : d.getString("sectionId")));
+                    if (sec.isEmpty()) sec = "A";
+                    String batch = d.getString("batch") != null ? d.getString("batch").trim().toUpperCase(Locale.ROOT) : "ALL";
+                    boolean lab = Boolean.TRUE.equals(d.getBoolean("isLab")) || String.valueOf(d.getString("classType")).toLowerCase(Locale.ROOT).contains("lab");
+                    upsertAllocation(map, subMeta, sId, sName, d.getString("subjectCode"), d.getString("departmentId"), null, sem, sec, batch, "2026-27", d.getString("facultyId"), user, d.getString("roomNumber"), lab, 1);
+                }
+            }
+
+            // 3. Timetables fallback if no materialized sessions
+            if (!hasSessions && ttTask.isSuccessful() && ttTask.getResult() != null) {
+                for (DocumentSnapshot tt : ttTask.getResult().getDocuments()) {
+                    int ttSem = extractSemesterNumber(tt.get("semester"));
+                    String ttSec = normalizeSection(tt.getString("section"));
+                    String ttDept = tt.getString("departmentId");
+                    String ttDeptName = tt.getString("departmentName");
+                    String ttAcYear = tt.getString("academicYear");
+                    Object slotsObj = tt.get("slots");
+                    if (!(slotsObj instanceof List<?>)) continue;
+                    for (Object o : (List<?>) slotsObj) {
+                        if (!(o instanceof Map<?, ?>)) continue;
+                        Map<?, ?> sl = (Map<?, ?>) o;
+                        String tUid = sl.get("teacherUid") != null ? String.valueOf(sl.get("teacherUid")) : null;
+                        String fId = sl.get("facultyId") != null ? String.valueOf(sl.get("facultyId")) : null;
+                        String tNm = sl.get("teacherName") != null ? String.valueOf(sl.get("teacherName")) : null;
+                        String fNm = sl.get("facultyName") != null ? String.valueOf(sl.get("facultyName")) : null;
+                        if (!matchesTeacherDoc(tUid, fId, tNm, fNm, user, allowedIds)) continue;
+                        String sId = sl.get("subjectId") != null ? String.valueOf(sl.get("subjectId")) : null;
+                        String sName = sl.get("subjectName") != null ? String.valueOf(sl.get("subjectName")) : null;
+                        String sCode = sl.get("subjectCode") != null ? String.valueOf(sl.get("subjectCode")) : null;
+                        DocumentSnapshot subMeta = (sId != null ? subById.get(sId) : null);
+                        if (subMeta == null && sName != null) subMeta = subByName.get(sName.trim().toLowerCase(Locale.ROOT));
+                        String sec = normalizeSection(sl.get("sectionName") != null ? String.valueOf(sl.get("sectionName")) : ttSec);
+                        if (sec.isEmpty()) sec = "A";
+                        String batch = sl.get("batch") != null ? String.valueOf(sl.get("batch")).trim().toUpperCase(Locale.ROOT) : "ALL";
+                        boolean lab = Boolean.TRUE.equals(sl.get("isLab"));
+                        upsertAllocation(map, subMeta, sId, sName, sCode, ttDept, ttDeptName, ttSem, sec, batch, ttAcYear, fId, user, sl.get("roomNumber") != null ? String.valueOf(sl.get("roomNumber")) : null, lab, 1);
+                    }
+                }
+            }
+
+            List<TeacherAllocation> res = new ArrayList<>(map.values());
+            Collections.sort(res, (a, b) -> {
+                int cmp = Integer.compare(a.semester, b.semester);
+                if (cmp != 0) return cmp;
+                String an = a.subjectName != null ? a.subjectName : "";
+                String bn = b.subjectName != null ? b.subjectName : "";
+                return an.compareToIgnoreCase(bn);
+            });
+            if (cb != null) cb.onLoaded(res, allowedIds);
+        }).addOnFailureListener(e -> {
+            if (cb != null) cb.onLoaded(new ArrayList<>(), new HashSet<>());
+        });
+    }
+
+    private static boolean matchesTeacherDoc(String tUid, String fId, String tName, String fName, User user, Set<String> allowedIds) {
+        if (tUid != null && allowedIds.contains(tUid.trim())) return true;
+        if (fId != null && allowedIds.contains(fId.trim())) return true;
+        if ((tUid == null || tUid.trim().isEmpty()) && (fId == null || fId.trim().isEmpty()) && user.getName() != null) {
+            String uClean = user.getName().replaceAll("(?i)dr\\.|prof\\.", "").trim().toLowerCase(Locale.ROOT);
+            String rName = (fName != null ? fName : (tName != null ? tName : "")).replaceAll("(?i)dr\\.|prof\\.", "").trim().toLowerCase(Locale.ROOT);
+            return !uClean.isEmpty() && uClean.equals(rName);
+        }
+        return false;
+    }
+
+    private static void upsertAllocation(
+            Map<String, TeacherAllocation> map,
+            DocumentSnapshot subMeta,
+            String sId,
+            String sName,
+            String sCode,
+            String deptId,
+            String deptName,
+            int sem,
+            String sec,
+            String batch,
+            String acYear,
+            String fId,
+            User user,
+            String room,
+            boolean isLab,
+            int addSlot) {
+        String resolvedName = sName != null && !sName.isEmpty() ? sName : (subMeta != null ? subMeta.getString("name") : "Subject");
+        String resolvedId = sId != null && !sId.isEmpty() ? sId : (subMeta != null ? subMeta.getId() : "");
+        String resolvedCode = sCode != null && !sCode.isEmpty() ? sCode : (subMeta != null ? subMeta.getString("code") : "");
+        String key = (resolvedId.isEmpty() ? resolvedName.toLowerCase(Locale.ROOT) : resolvedId.toLowerCase(Locale.ROOT)) + "_" + sem + "_" + sec + "_" + batch;
+        TeacherAllocation ex = map.get(key);
+        if (ex != null) {
+            ex.slotsCount += addSlot;
+            if ((ex.subjectCode == null || ex.subjectCode.isEmpty()) && resolvedCode != null) ex.subjectCode = resolvedCode;
+            return;
+        }
+        TeacherAllocation al = new TeacherAllocation();
+        al.key = key;
+        al.collegeId = user.getCollegeId();
+        al.departmentId = deptId != null && !deptId.isEmpty() ? deptId : (subMeta != null ? subMeta.getString("departmentId") : user.getDepartmentId());
+        al.departmentName = deptName != null && !deptName.isEmpty() ? deptName : (subMeta != null ? subMeta.getString("departmentName") : user.getDepartmentName());
+        al.subjectId = resolvedId;
+        al.subjectCode = resolvedCode != null ? resolvedCode : "";
+        al.subjectName = resolvedName;
+        al.semester = sem;
+        al.section = sec;
+        al.batch = batch;
+        al.academicYear = acYear != null && !acYear.isEmpty() ? acYear : "2026-27";
+        al.facultyId = fId != null && !fId.isEmpty() ? fId : user.getUid();
+        al.teacherUid = user.getUid();
+        al.teacherName = user.getName();
+        al.roomNumber = room != null ? room : "";
+        al.isLab = isLab || (subMeta != null && Boolean.TRUE.equals(subMeta.getBoolean("isLab")));
+        al.slotsCount = addSlot;
+        map.put(key, al);
+    }
+
+    public static class StudentContext {
+        public String collegeId;
+        public String departmentId;
+        public int semester;
+        public String section;
+        public String batch;
+        public String usn;
+        public Set<String> eligibleSubjectIds = new HashSet<>();
+        public Set<String> eligibleSubjectNames = new HashSet<>();
+    }
+
+    public interface StudentContextCallback {
+        void onResolved(StudentContext ctx);
+    }
+
+    public static void resolveStudentContext(User user, StudentContextCallback cb) {
+        StudentContext ctx = new StudentContext();
+        if (user == null) {
+            if (cb != null) cb.onResolved(ctx);
+            return;
+        }
+        ctx.collegeId = user.getCollegeId() != null ? user.getCollegeId().trim() : "";
+        ctx.departmentId = user.getDepartmentId() != null ? user.getDepartmentId().trim() : "";
+        ctx.semester = extractSemesterNumber(user.getSemester());
+        ctx.section = normalizeSection(user.getSectionId());
+        ctx.usn = user.getUsn() != null ? user.getUsn().trim() : "";
+
+        Task<QuerySnapshot> stuTask = FirebaseHelper.getStudentsRef().whereEqualTo("collegeId", ctx.collegeId).get();
+        Task<QuerySnapshot> subTask = FirebaseHelper.getSubjectsRef().whereEqualTo("collegeId", ctx.collegeId).get();
+        Tasks.whenAllComplete(stuTask, subTask).addOnSuccessListener(t -> {
+            String uEmail = user.getEmail() != null ? user.getEmail().trim().toLowerCase(Locale.ROOT) : "";
+            String uUsn = user.getUsn() != null ? user.getUsn().trim().toUpperCase(Locale.ROOT) : "";
+            if (stuTask.isSuccessful() && stuTask.getResult() != null) {
+                for (DocumentSnapshot sd : stuTask.getResult().getDocuments()) {
+                    boolean uidMatch = user.getUid() != null && user.getUid().equals(sd.getString("uid"));
+                    boolean emMatch = !uEmail.isEmpty() && uEmail.equalsIgnoreCase(String.valueOf(sd.getString("email")));
+                    boolean usnMatch = !uUsn.isEmpty() && uUsn.equalsIgnoreCase(String.valueOf(sd.getString("usn")));
+                    if (uidMatch || emMatch || usnMatch) {
+                        if (sd.getString("departmentId") != null) ctx.departmentId = sd.getString("departmentId");
+                        int sSem = extractSemesterNumber(sd.get("semester"));
+                        if (sSem > 0) ctx.semester = sSem;
+                        String sSec = sd.getString("sectionName") != null ? sd.getString("sectionName") : sd.getString("section");
+                        if (sSec != null && !sSec.trim().isEmpty()) ctx.section = normalizeSection(sSec);
+                        if (sd.getString("batch") != null) ctx.batch = sd.getString("batch").trim().toUpperCase(Locale.ROOT);
+                        break;
+                    }
+                }
+            }
+            if (subTask.isSuccessful() && subTask.getResult() != null) {
+                for (DocumentSnapshot sub : subTask.getResult().getDocuments()) {
+                    int subSem = extractSemesterNumber(sub.get("semester"));
+                    String subDept = sub.getString("departmentId");
+                    boolean semOk = subSem <= 0 || ctx.semester <= 0 || subSem == ctx.semester;
+                    boolean deptOk = ctx.departmentId.isEmpty() || subDept == null || subDept.isEmpty() || ctx.departmentId.equals(subDept);
+                    if (semOk && deptOk) {
+                        ctx.eligibleSubjectIds.add(sub.getId());
+                        if (sub.getString("id") != null) ctx.eligibleSubjectIds.add(sub.getString("id"));
+                        String nm = sub.getString("name") != null ? sub.getString("name") : sub.getString("subjectName");
+                        if (nm != null) ctx.eligibleSubjectNames.add(nm.trim().toLowerCase(Locale.ROOT));
+                    }
+                }
+            }
+            if (cb != null) cb.onResolved(ctx);
+        }).addOnFailureListener(e -> {
+            if (cb != null) cb.onResolved(ctx);
+        });
+    }
+
+    public static boolean isStudentEligibleForAssessment(DocumentSnapshot doc, StudentContext ctx) {
+        if (doc == null || ctx == null) return false;
+        String itemCol = doc.getString("collegeId");
+        if (itemCol != null && !ctx.collegeId.isEmpty() && !itemCol.trim().equals(ctx.collegeId)) {
+            return false;
+        }
+        String itemDept = doc.getString("departmentId");
+        if (itemDept != null && !itemDept.trim().isEmpty() && !ctx.departmentId.isEmpty() && !itemDept.trim().equals(ctx.departmentId)) {
+            return false;
+        }
+        Object rawSem = doc.get("semester");
+        if (rawSem == null) rawSem = doc.get("semesterName");
+        if (rawSem == null) rawSem = doc.get("semesterId");
+        int itemSem = extractSemesterNumber(rawSem);
+        if (itemSem > 0 && ctx.semester > 0 && itemSem != ctx.semester) {
+            return false;
+        }
+
+        String aud = doc.getString("targetAudience");
+        String targetVal = doc.getString("targetValue");
+        String rawSec = doc.getString("section");
+        if (rawSec == null || rawSec.trim().isEmpty()) rawSec = doc.getString("sectionName");
+        if (rawSec == null || rawSec.trim().isEmpty()) rawSec = doc.getString("sectionId");
+        if ((rawSec == null || rawSec.trim().isEmpty()) && "SECTION".equalsIgnoreCase(aud)) {
+            rawSec = targetVal;
+        }
+        if (rawSec != null && !rawSec.trim().isEmpty() && !"ALL".equalsIgnoreCase(rawSec.trim())) {
+            String normItemSec = normalizeSection(rawSec);
+            if (!normItemSec.isEmpty() && !ctx.section.isEmpty() && !normItemSec.equals(ctx.section)) {
+                return false;
+            }
+        }
+        if ("STUDENT".equalsIgnoreCase(aud) && targetVal != null && !targetVal.trim().isEmpty()) {
+            return ctx.usn != null && targetVal.trim().equalsIgnoreCase(ctx.usn);
+        }
+        String batch = doc.getString("batch");
+        if (batch != null && !"ALL".equalsIgnoreCase(batch.trim()) && ctx.batch != null && !ctx.batch.isEmpty() && !"ALL".equalsIgnoreCase(ctx.batch)) {
+            if (!batch.trim().equalsIgnoreCase(ctx.batch)) return false;
+        }
+
+        boolean hasExplicit = itemSem > 0 && rawSec != null && !rawSec.trim().isEmpty();
+        if (!hasExplicit && (!ctx.eligibleSubjectIds.isEmpty() || !ctx.eligibleSubjectNames.isEmpty())) {
+            String sId = doc.getString("subjectId");
+            String sNm = doc.getString("subjectName");
+            boolean idMatch = sId != null && ctx.eligibleSubjectIds.contains(sId.trim());
+            boolean nameMatch = sNm != null && ctx.eligibleSubjectNames.contains(sNm.trim().toLowerCase(Locale.ROOT));
+            return idMatch || nameMatch;
+        }
+        return true;
     }
 }

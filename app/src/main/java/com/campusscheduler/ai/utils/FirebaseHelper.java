@@ -175,4 +175,12 @@ public class FirebaseHelper {
     public static CollectionReference getOwnerAuditLogsRef() {
         return getFirestore().collection("ownerAuditLogs");
     }
+
+    public static CollectionReference getFeedbackRequestsRef() {
+        return getFirestore().collection("feedbackRequests");
+    }
+
+    public static CollectionReference getFeedbackResponsesRef() {
+        return getFirestore().collection("feedbackResponses");
+    }
 }

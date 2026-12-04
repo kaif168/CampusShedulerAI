@@ -28,7 +28,7 @@
             android:layout_centerVertical="true"
             android:layout_toEndOf="@id/btnBack"
             android:layout_marginStart="12dp"
-            android:text="Academics &amp; Performance"
+            android:text="Academic Overview"
             android:textColor="@color/white"
             android:textSize="20sp"
             android:textStyle="bold" />

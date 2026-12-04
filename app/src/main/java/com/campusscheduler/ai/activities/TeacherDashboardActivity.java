@@ -460,6 +460,11 @@ public class TeacherDashboardActivity extends AppCompatActivity
                         Locale.getDefault()
                 ).format(new Date());
 
+        TextView tvTeacherGreeting = findViewById(R.id.tvTeacherGreeting);
+        if (tvTeacherGreeting != null) {
+            tvTeacherGreeting.setText(com.campusscheduler.ai.utils.PlatformSyncHelper.getTimeGreetingText() + ",");
+        }
+
         if (tvTodayDate != null) {
             tvTodayDate.setText(todayStr);
         }
@@ -2343,6 +2348,8 @@ public class TeacherDashboardActivity extends AppCompatActivity
             openActivity(DepartmentActivity.class);
         } else if (id == R.id.nav_teacher_college) {
             openActivity(CollegeManagementActivity.class);
+        } else if (id == R.id.nav_feedback) {
+            openActivity(FeedbackSupportActivity.class);
         } else if (id == R.id.nav_teacher_about) {
             openActivity(AboutActivity.class);
         } else if (id == R.id.nav_teacher_help) {

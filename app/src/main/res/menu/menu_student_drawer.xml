@@ -3,14 +3,39 @@
 
     <group android:checkableBehavior="single">
         <item
-            android:id="@+id/nav_academics"
+            android:id="@+id/nav_student_attendance"
             android:icon="@android:drawable/ic_menu_today"
-            android:title="Academics" />
+            android:title="Attendance" />
 
         <item
-            android:id="@+id/nav_admission_type"
+            android:id="@+id/nav_academics"
             android:icon="@android:drawable/ic_menu_info_details"
-            android:title="Admission Type" />
+            android:title="Overview" />
+
+        <item
+            android:id="@+id/nav_subjects"
+            android:icon="@android:drawable/ic_menu_agenda"
+            android:title="Syllabus &amp; Subjects" />
+
+        <item
+            android:id="@+id/nav_course_work"
+            android:icon="@android:drawable/ic_menu_sort_by_size"
+            android:title="Course Work" />
+
+        <item
+            android:id="@+id/nav_resources"
+            android:icon="@android:drawable/ic_menu_save"
+            android:title="Resources" />
+
+        <item
+            android:id="@+id/nav_assignments"
+            android:icon="@android:drawable/ic_menu_edit"
+            android:title="Assignments" />
+
+        <item
+            android:id="@+id/nav_quizzes"
+            android:icon="@android:drawable/ic_menu_compass"
+            android:title="Quizzes" />
 
         <item
             android:id="@+id/nav_timetable"
@@ -18,29 +43,19 @@
             android:title="Timetable" />
 
         <item
-            android:id="@+id/nav_subjects"
-            android:icon="@android:drawable/ic_menu_agenda"
-            android:title="Subjects" />
-
-        <item
             android:id="@+id/nav_calendar"
             android:icon="@android:drawable/ic_menu_my_calendar"
             android:title="Calendar" />
 
         <item
-            android:id="@+id/nav_settings"
-            android:icon="@android:drawable/ic_menu_preferences"
-            android:title="Settings" />
-
-        <item
-            android:id="@+id/nav_profile_change_requests"
-            android:icon="@android:drawable/ic_menu_edit"
-            android:title="Profile Change Request" />
-
-        <item
             android:id="@+id/nav_exam_ia"
-            android:icon="@android:drawable/ic_menu_edit"
+            android:icon="@android:drawable/ic_menu_day"
             android:title="Exam &amp; IA Timetable" />
+
+        <item
+            android:id="@+id/nav_admission_type"
+            android:icon="@android:drawable/ic_menu_info_details"
+            android:title="Admission Type" />
 
         <item
             android:id="@+id/nav_notifications"
@@ -48,9 +63,24 @@
             android:title="Notifications" />
 
         <item
+            android:id="@+id/nav_feedback"
+            android:icon="@android:drawable/ic_menu_send"
+            android:title="Feedback &amp; Support" />
+
+        <item
+            android:id="@+id/nav_profile_change_requests"
+            android:icon="@android:drawable/ic_menu_edit"
+            android:title="Request Profile Change" />
+
+        <item
+            android:id="@+id/nav_settings"
+            android:icon="@android:drawable/ic_menu_preferences"
+            android:title="Settings" />
+
+        <item
             android:id="@+id/nav_about"
             android:icon="@android:drawable/ic_menu_help"
-            android:title="About" />
+            android:title="About CampusSchedulerAI" />
 
         <item
             android:id="@+id/nav_logout"

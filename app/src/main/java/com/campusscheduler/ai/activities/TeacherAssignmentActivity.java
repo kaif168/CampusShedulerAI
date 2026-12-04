@@ -45,12 +45,10 @@ public class TeacherAssignmentActivity extends AppCompatActivity {
     private List<Assignment> assignmentObjects;
     private ArrayAdapter<String> adapter;
     private User currentUser;
-
-    private static final String[] AUDIENCE_OPTIONS = {
-            "Whole Section (e.g. 4 A)",
-            "Individual Student (USN)",
-            "All Enrolled Students"
-    };
+    private final List<com.campusscheduler.ai.utils.PlatformSyncHelper.TeacherAllocation> teacherAllocations = new ArrayList<>();
+    private final List<String> allocationLabels = new ArrayList<>();
+    private ArrayAdapter<String> audAdapter;
+    private final java.util.Set<String> allowedTeacherIds = new java.util.HashSet<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -82,9 +80,14 @@ public class TeacherAssignmentActivity extends AppCompatActivity {
         btnCreateAssignment = findViewById(R.id.btnCreateAssignment);
         listViewAssignments = findViewById(R.id.listViewAssignments);
 
+        if (etAssignmentSubject != null) etAssignmentSubject.setVisibility(View.GONE);
+        if (etTargetValue != null) {
+            etTargetValue.setVisibility(View.GONE);
+        }
+
         if (spTargetAudience != null) {
-            ArrayAdapter<String> audAdapter = new ArrayAdapter<>(this,
-                    android.R.layout.simple_spinner_dropdown_item, AUDIENCE_OPTIONS);
+            allocationLabels.add("Loading your allocated subjects & sections...");
+            audAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, allocationLabels);
             spTargetAudience.setAdapter(audAdapter);
         }
 
@@ -99,9 +102,31 @@ public class TeacherAssignmentActivity extends AppCompatActivity {
             }
         });
 
-        loadAssignmentsFromFirestore();
+        loadTeacherAllocationsAndAssignments();
 
         btnCreateAssignment.setOnClickListener(v -> createAndSaveAssignment());
+    }
+
+    private void loadTeacherAllocationsAndAssignments() {
+        String collegeId = (currentUser != null && currentUser.getCollegeId() != null && !currentUser.getCollegeId().trim().isEmpty())
+                ? currentUser.getCollegeId() : LocalAuthManager.getSafeCollegeId(this, getIntent());
+        com.campusscheduler.ai.utils.PlatformSyncHelper.loadTeacherAllocations(collegeId, currentUser, (allocs, ids) -> {
+            teacherAllocations.clear();
+            teacherAllocations.addAll(allocs);
+            allowedTeacherIds.clear();
+            allowedTeacherIds.addAll(ids);
+
+            allocationLabels.clear();
+            if (allocs.isEmpty()) {
+                allocationLabels.add("No subject/section allocated to your UID");
+            } else {
+                for (com.campusscheduler.ai.utils.PlatformSyncHelper.TeacherAllocation al : allocs) {
+                    allocationLabels.add(al.getDisplayLabel());
+                }
+            }
+            if (audAdapter != null) audAdapter.notifyDataSetChanged();
+            loadAssignmentsFromFirestore();
+        });
     }
 
     private void loadAssignmentsFromFirestore() {
@@ -116,21 +141,24 @@ public class TeacherAssignmentActivity extends AppCompatActivity {
                     assignmentObjects.clear();
                     if (queryDocumentSnapshots != null && !queryDocumentSnapshots.isEmpty()) {
                         for (DocumentSnapshot doc : queryDocumentSnapshots) {
+                            String tUid = doc.getString("teacherUid");
+                            String fId = doc.getString("facultyId");
+                            boolean owned = (tUid != null && allowedTeacherIds.contains(tUid.trim()))
+                                    || (fId != null && allowedTeacherIds.contains(fId.trim()));
+                            if (!owned) continue;
+
                             Assignment assignment = doc.toObject(Assignment.class);
                             if (assignment != null) {
                                 if (assignment.getId() == null || assignment.getId().isEmpty()) {
                                     assignment.setId(doc.getId());
                                 }
                                 assignmentObjects.add(assignment);
-                                String targetInfo = "";
-                                if (assignment.getTargetAudience() != null) {
-                                    targetInfo = " | Target: " + assignment.getTargetAudience() +
-                                            (assignment.getTargetValue() != null ? " (" + assignment.getTargetValue() + ")" : "");
-                                }
                                 String display = assignment.getTitle() +
                                         (assignment.getSubjectName() != null ? " (" + assignment.getSubjectName() + ")" : "") +
-                                        "\nDue: " + (assignment.getDueDateStr() != null ? assignment.getDueDateStr() : "TBD") +
-                                        " | Marks: " + assignment.getMaxMarks() + targetInfo +
+                                        "\nSem " + (assignment.getSemester() > 0 ? assignment.getSemester() : "-") +
+                                        " • Sec " + (assignment.getSection() != null ? assignment.getSection() : assignment.getTargetValue()) +
+                                        " | Due: " + (assignment.getDueDateStr() != null ? assignment.getDueDateStr() : "TBD") +
+                                        " | Marks: " + assignment.getMaxMarks() +
                                         "\n[Tap to View Student Submissions & Grade]";
                                 assignmentsList.add(display);
                             }
@@ -144,18 +172,22 @@ public class TeacherAssignmentActivity extends AppCompatActivity {
     }
 
     private void createAndSaveAssignment() {
+        int idx = spTargetAudience != null ? spTargetAudience.getSelectedItemPosition() : -1;
+        if (teacherAllocations.isEmpty() || idx < 0 || idx >= teacherAllocations.size()) {
+            Toast.makeText(this, "No allocated subject/section selected. Contact your College Admin.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        com.campusscheduler.ai.utils.PlatformSyncHelper.TeacherAllocation alloc = teacherAllocations.get(idx);
+
         String collegeId = (currentUser != null && currentUser.getCollegeId() != null && !currentUser.getCollegeId().trim().isEmpty())
                 ? currentUser.getCollegeId() : LocalAuthManager.getSafeCollegeId(this, getIntent());
-        String deptId = (currentUser != null && currentUser.getDepartmentId() != null) ? currentUser.getDepartmentId() : "DEPT_CSE";
         String teacherUid = currentUser != null ? currentUser.getUid() : "TEACHER_DEFAULT";
         String teacherName = currentUser != null ? currentUser.getName() : "Faculty";
 
         String title = etAssignmentTitle.getText().toString().trim();
-        String subject = etAssignmentSubject != null ? etAssignmentSubject.getText().toString().trim() : "";
         String desc = etAssignmentDesc.getText().toString().trim();
         String due = etDueDate.getText().toString().trim();
         String marksStr = etMaxMarks.getText().toString().trim();
-        String targetVal = etTargetValue != null ? etTargetValue.getText().toString().trim() : "";
 
         if (title.isEmpty()) {
             Toast.makeText(this, "Assignment title required", Toast.LENGTH_SHORT).show();
@@ -169,40 +201,37 @@ public class TeacherAssignmentActivity extends AppCompatActivity {
             } catch (NumberFormatException ignored) {}
         }
 
-        int selectedAudienceIdx = spTargetAudience != null ? spTargetAudience.getSelectedItemPosition() : 0;
-        String targetAudience = "ALL";
-        if (selectedAudienceIdx == 0) {
-            targetAudience = "SECTION";
-            if (targetVal.isEmpty()) targetVal = "4 A";
-        } else if (selectedAudienceIdx == 1) {
-            targetAudience = "STUDENT";
-        }
-
         String assignmentId = "ASSIGN_" + System.currentTimeMillis();
         Assignment assignment = new Assignment();
         assignment.setAssignmentId(assignmentId);
         assignment.setId(assignmentId);
         assignment.setCollegeId(collegeId);
-        assignment.setDepartmentId(deptId);
+        assignment.setDepartmentId(alloc.departmentId);
+        assignment.setDepartmentName(alloc.departmentName);
         assignment.setTeacherUid(teacherUid);
+        assignment.setFacultyId(alloc.facultyId != null ? alloc.facultyId : teacherUid);
         assignment.setTeacherName(teacherName);
+        assignment.setSubjectId(alloc.subjectId);
+        assignment.setSubjectCode(alloc.subjectCode);
+        assignment.setSubjectName(alloc.subjectName);
+        assignment.setSemester(alloc.semester);
+        assignment.setSemesterName("Sem " + alloc.semester);
+        assignment.setSection(alloc.section);
+        assignment.setBatch(alloc.batch != null ? alloc.batch : "ALL");
         assignment.setTitle(title);
-        assignment.setSubjectName(subject.isEmpty() ? "General" : subject);
         assignment.setDescription(desc);
         assignment.setSubmissionInstructions(desc);
         assignment.setDueDateStr(due.isEmpty() ? "Next Week" : due);
         assignment.setMaxMarks(maxMarks);
-        assignment.setTargetAudience(targetAudience);
-        assignment.setTargetValue(targetVal);
+        assignment.setTargetAudience("SECTION");
+        assignment.setTargetValue(alloc.section);
         assignment.setStatus("PUBLISHED");
         assignment.setCreatedAt(System.currentTimeMillis());
 
         FirebaseHelper.getAssignmentsRef().document(assignmentId).set(assignment)
                 .addOnSuccessListener(aVoid -> {
-                    Toast.makeText(this, "Assignment published to Cloud Firestore!", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Assignment published for Sem " + alloc.semester + " Sec " + alloc.section + "!", Toast.LENGTH_SHORT).show();
                     etAssignmentTitle.setText("");
-                    if (etAssignmentSubject != null) etAssignmentSubject.setText("");
-                    if (etTargetValue != null) etTargetValue.setText("");
                     etAssignmentDesc.setText("");
                     etDueDate.setText("");
                     etMaxMarks.setText("");
