@@ -1,9 +1,11 @@
 package com.campusscheduler.ai.models;
 
+import com.google.firebase.firestore.IgnoreExtraProperties;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
+@IgnoreExtraProperties
 public class User implements Serializable {
     public static final String ROLE_OFFICIAL_OWNER = "OFFICIAL_OWNER";
     public static final String ROLE_COLLEGE_ADMIN = "COLLEGE_ADMIN";
@@ -147,4 +149,17 @@ public class User implements Serializable {
 
     public String getPhotoUrl() { return photoUrl; }
     public void setPhotoUrl(String photoUrl) { this.photoUrl = photoUrl; }
+
+    private String accountStatus;
+    private boolean deleted;
+    private String subscriptionStatus;
+
+    public String getAccountStatus() { return accountStatus; }
+    public void setAccountStatus(String accountStatus) { this.accountStatus = accountStatus; }
+
+    public boolean isDeleted() { return deleted; }
+    public void setDeleted(boolean deleted) { this.deleted = deleted; }
+
+    public String getSubscriptionStatus() { return subscriptionStatus; }
+    public void setSubscriptionStatus(String subscriptionStatus) { this.subscriptionStatus = subscriptionStatus; }
 }

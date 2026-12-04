@@ -1,7 +1,9 @@
 package com.campusscheduler.ai.models;
 
+import com.google.firebase.firestore.IgnoreExtraProperties;
 import java.io.Serializable;
 
+@IgnoreExtraProperties
 public class College implements Serializable {
     private String id;
     private String name;
@@ -10,6 +12,12 @@ public class College implements Serializable {
     private String contactEmail;
     private String contactPhone;
     private boolean active;
+    private String subscriptionStatus;
+    private String planId;
+    private String planName;
+    private String adminUid;
+    private String adminName;
+    private String adminEmail;
     private long createdAt;
 
     public College() {}
@@ -45,6 +53,24 @@ public class College implements Serializable {
 
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+
+    public String getSubscriptionStatus() { return subscriptionStatus; }
+    public void setSubscriptionStatus(String subscriptionStatus) { this.subscriptionStatus = subscriptionStatus; }
+
+    public String getPlanId() { return planId; }
+    public void setPlanId(String planId) { this.planId = planId; }
+
+    public String getPlanName() { return planName; }
+    public void setPlanName(String planName) { this.planName = planName; }
+
+    public String getAdminUid() { return adminUid; }
+    public void setAdminUid(String adminUid) { this.adminUid = adminUid; }
+
+    public String getAdminName() { return adminName; }
+    public void setAdminName(String adminName) { this.adminName = adminName; }
+
+    public String getAdminEmail() { return adminEmail; }
+    public void setAdminEmail(String adminEmail) { this.adminEmail = adminEmail; }
 
     public long getCreatedAt() { return createdAt; }
     public void setCreatedAt(long createdAt) { this.createdAt = createdAt; }

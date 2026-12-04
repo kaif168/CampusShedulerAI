@@ -6,6 +6,16 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="upi" />
+        </intent>
+        <package android:name="com.phonepe.app" />
+        <package android:name="com.google.android.apps.nbu.paisa.user" />
+        <package android:name="net.one97.paytm" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/app_icon"
@@ -336,6 +346,18 @@
 
         <activity
             android:name=".activities.StudentSubjectsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".activities.OwnerUserDirectoryActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".activities.OwnerPaymentVerificationActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".activities.CollegeRegistrationActivity"
             android:exported="false" />
 
         <provider

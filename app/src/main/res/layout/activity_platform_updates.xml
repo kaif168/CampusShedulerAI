@@ -1,23 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="#F4F8FC">
-
-    <!-- ===================================================== -->
-    <!-- TOP APP BAR -->
-    <!-- ===================================================== -->
+    android:background="#F4F8FC"
+    android:orientation="vertical">
 
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="68dp"
         android:background="#1565C0"
         android:elevation="5dp"
-        android:paddingStart="8dp">
+        android:paddingStart="8dp"
+        android:paddingEnd="16dp">
 
         <ImageButton
             android:id="@+id/btnBack"
@@ -26,9 +21,9 @@
             android:layout_alignParentStart="true"
             android:layout_centerVertical="true"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@android:drawable/ic_media_previous"
-            android:padding="12dp"
             android:contentDescription="Back"
+            android:padding="12dp"
+            android:src="@android:drawable/ic_media_previous"
             app:tint="@android:color/white" />
 
         <LinearLayout
@@ -42,7 +37,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Platform Updates"
+                android:text="Global Broadcast &amp; Announcements"
                 android:textColor="@android:color/white"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -50,25 +45,17 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Global announcements and releases"
+                android:text="Synced to Android &amp; Web users across selected colleges"
                 android:textColor="#DCEEFF"
                 android:textSize="11sp" />
-
         </LinearLayout>
-
     </RelativeLayout>
-
-
-    <!-- ===================================================== -->
-    <!-- MAIN CONTENT -->
-    <!-- ===================================================== -->
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fillViewport="true"
-        android:overScrollMode="never">
+        android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -76,282 +63,227 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-
-            <!-- ================================================= -->
-            <!-- INTRO CARD -->
-            <!-- ================================================= -->
-
-            <androidx.cardview.widget.CardView
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
                 app:cardBackgroundColor="#E3F2FD"
                 app:cardCornerRadius="16dp"
-                app:cardElevation="2dp"
-                app:cardUseCompatPadding="true">
+                app:cardElevation="2dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="18dp">
+                    android:padding="16dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Global Platform Announcement"
+                        android:text="Targeted Multi-Tenant Broadcasting"
                         android:textColor="#0D47A1"
-                        android:textSize="19sp"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="5dp"
-                        android:text="Create an application-wide release or platform notice."
-                        android:textColor="#456277"
-                        android:textSize="13sp" />
-
-                </LinearLayout>
-
-            </androidx.cardview.widget.CardView>
-
-
-            <!-- ================================================= -->
-            <!-- RELEASE INFORMATION -->
-            <!-- ================================================= -->
-
-            <androidx.cardview.widget.CardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardBackgroundColor="@android:color/white"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="3dp"
-                app:cardUseCompatPadding="true">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="18dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Release Information"
-                        android:textColor="#17324D"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <EditText
-                        android:id="@+id/etUpdateTitle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:hint="Announcement / Release Title *"
-                        android:inputType="textCapSentences"
-                        android:padding="12dp"
-                        android:backgroundTint="#90CAF9" />
-
-                    <EditText
-                        android:id="@+id/etVersion"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:hint="Version Number (e.g. v2.4.0) *"
-                        android:inputType="text"
-                        android:padding="12dp"
-                        android:backgroundTint="#90CAF9" />
-
-                    <EditText
-                        android:id="@+id/etReleaseNotes"
-                        android:layout_width="match_parent"
-                        android:layout_height="130dp"
-                        android:layout_marginTop="8dp"
-                        android:gravity="top"
-                        android:hint="Release Notes / System Announcement details... *"
-                        android:inputType="textCapSentences|textMultiLine"
-                        android:padding="12dp"
-                        android:backgroundTint="#90CAF9" />
-
+                        android:layout_marginTop="4dp"
+                        android:text="Announcements are written to Announcements, Platform Updates, and delivered to target College Admins, Teachers, and Students across Android and Website."
+                        android:textColor="#1E3A8A"
+                        android:textSize="12sp" />
                 </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
-            </androidx.cardview.widget.CardView>
-
-
-            <!-- ================================================= -->
-            <!-- UPDATE TYPE -->
-            <!-- ================================================= -->
-
-            <androidx.cardview.widget.CardView
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@android:color/white"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="2dp"
-                app:cardUseCompatPadding="true">
+                app:strokeColor="#E0E0E0"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="18dp">
+                    android:padding="16dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Update Type"
-                        android:textColor="#17324D"
-                        android:textSize="15sp"
+                        android:text="Category"
+                        android:textColor="#334155"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
 
                     <Spinner
                         android:id="@+id/spinnerUpdateType"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="6dp" />
-
-                </LinearLayout>
-
-            </androidx.cardview.widget.CardView>
-
-
-            <!-- ================================================= -->
-            <!-- PUBLISHING AUDIENCE -->
-            <!-- ================================================= -->
-
-            <androidx.cardview.widget.CardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardBackgroundColor="@android:color/white"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="2dp"
-                app:cardUseCompatPadding="true">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="18dp">
+                        android:layout_height="44dp"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="10dp"
+                        android:background="@drawable/bg_input_field" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Publishing Audience"
-                        android:textColor="#17324D"
-                        android:textSize="15sp"
+                        android:text="College Scope"
+                        android:textColor="#334155"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
 
                     <Spinner
                         android:id="@+id/spinnerAudience"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="6dp" />
+                        android:layout_height="44dp"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="10dp"
+                        android:background="@drawable/bg_input_field" />
 
-                    <TextView
+                    <LinearLayout
+                        android:id="@+id/layoutSpecificCollege"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="5dp"
-                        android:text="Choose which registered college tenants should receive this platform announcement."
-                        android:textColor="#718096"
-                        android:textSize="12sp" />
+                        android:orientation="vertical"
+                        android:visibility="gone">
 
-                </LinearLayout>
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Select Specific College"
+                            android:textColor="#334155"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
 
-            </androidx.cardview.widget.CardView>
-
-
-            <!-- ================================================= -->
-            <!-- PUBLISH BUTTON -->
-            <!-- ================================================= -->
-
-            <Button
-                android:id="@+id/btnPublishUpdate"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:layout_marginTop="16dp"
-                android:backgroundTint="#1565C0"
-                android:text="PUBLISH PLATFORM UPDATE"
-                android:textColor="@android:color/white"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-
-            <!-- ================================================= -->
-            <!-- PUBLISHED HISTORY -->
-            <!-- ================================================= -->
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="22dp"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Published Update History"
-                    android:textColor="#0D47A1"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvHistoryCount"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:text="0 published platform updates"
-                    android:textColor="#607D8B"
-                    android:textSize="12sp" />
-
-            </LinearLayout>
-
-
-            <!-- ================================================= -->
-            <!-- HISTORY LIST -->
-            <!-- ================================================= -->
-
-            <androidx.cardview.widget.CardView
-                android:layout_width="match_parent"
-                android:layout_height="360dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginBottom="20dp"
-                app:cardBackgroundColor="@android:color/white"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="2dp">
-
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent">
-
-                    <ListView
-                        android:id="@+id/listViewUpdateHistory"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:divider="#E0E0E0"
-                        android:dividerHeight="1dp"
-                        android:paddingTop="4dp"
-                        android:paddingBottom="4dp" />
+                        <Spinner
+                            android:id="@+id/spinnerSpecificCollege"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginBottom="10dp"
+                            android:background="@drawable/bg_input_field" />
+                    </LinearLayout>
 
                     <TextView
-                        android:id="@+id/tvEmptyHistory"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Target Role Audience"
+                        android:textColor="#334155"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <Spinner
+                        android:id="@+id/spinnerRolePreset"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:gravity="center"
-                        android:padding="28dp"
-                        android:text="No platform updates have been published yet."
-                        android:textColor="#607D8B"
-                        android:textSize="14sp"
+                        android:layout_height="44dp"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="10dp"
+                        android:background="@drawable/bg_input_field" />
+
+                    <EditText
+                        android:id="@+id/etCustomEmails"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="10dp"
+                        android:background="@drawable/bg_input_field"
+                        android:hint="Custom user emails (comma-separated)"
+                        android:inputType="textEmailAddress"
+                        android:minHeight="44dp"
+                        android:padding="12dp"
+                        android:textSize="13sp"
                         android:visibility="gone" />
 
-                </FrameLayout>
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Announcement Title"
+                        android:textColor="#334155"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
-            </androidx.cardview.widget.CardView>
+                    <EditText
+                        android:id="@+id/etUpdateTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="10dp"
+                        android:background="@drawable/bg_input_field"
+                        android:hint="e.g. Important Semester Schedule Update"
+                        android:paddingHorizontal="12dp"
+                        android:textSize="14sp" />
 
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Announcement Description / Message"
+                        android:textColor="#334155"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <EditText
+                        android:id="@+id/etUpdateMessage"
+                        android:layout_width="match_parent"
+                        android:layout_height="110dp"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="14dp"
+                        android:background="@drawable/bg_input_field"
+                        android:gravity="top|start"
+                        android:hint="Write the full announcement message for users..."
+                        android:inputType="textMultiLine"
+                        android:padding="12dp"
+                        android:textSize="14sp" />
+
+                    <ProgressBar
+                        android:id="@+id/progressPublish"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:layout_marginBottom="8dp"
+                        android:visibility="gone" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnPublishUpdate"
+                        android:layout_width="match_parent"
+                        android:layout_height="50dp"
+                        android:text="Publish Announcement &amp; Notify"
+                        android:textAllCaps="false"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        app:backgroundTint="#1565C0"
+                        app:cornerRadius="12dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                android:id="@+id/tvHistoryCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Published Announcements History (0)"
+                android:textColor="#0F172A"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvEmptyHistory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="16dp"
+                android:text="No global announcements published yet."
+                android:textColor="#64748B"
+                android:visibility="gone" />
+
+            <ListView
+                android:id="@+id/listViewUpdateHistory"
+                android:layout_width="match_parent"
+                android:layout_height="340dp"
+                android:background="@android:color/white"
+                android:divider="#E2E8F0"
+                android:dividerHeight="1dp"
+                android:nestedScrollingEnabled="true" />
         </LinearLayout>
-
     </ScrollView>
-
 </LinearLayout>

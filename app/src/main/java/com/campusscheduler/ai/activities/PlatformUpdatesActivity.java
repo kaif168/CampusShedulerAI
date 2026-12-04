@@ -1,906 +1,319 @@
 package com.campusscheduler.ai.activities;
 
-import android.graphics.Color;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.view.View;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ProgressBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.campusscheduler.ai.R;
 import com.campusscheduler.ai.models.User;
-import com.campusscheduler.ai.repository.FirebaseHelper;
-import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseUser;
+import com.campusscheduler.ai.utils.FirebaseHelper;
+import com.campusscheduler.ai.utils.LocalAuthManager;
+import com.campusscheduler.ai.utils.PlatformSyncHelper;
 import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FieldValue;
-import com.google.firebase.firestore.FirebaseFirestore;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
-import java.util.Comparator;
-import java.util.Date;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 
 public class PlatformUpdatesActivity extends AppCompatActivity {
 
-    private EditText etUpdateTitle;
-    private EditText etVersion;
-    private EditText etReleaseNotes;
-
-    private Spinner spinnerUpdateType;
-    private Spinner spinnerAudience;
-
+    private ImageButton btnBack;
+    private Spinner spinnerUpdateType, spinnerAudience, spinnerSpecificCollege, spinnerRolePreset;
+    private LinearLayout layoutSpecificCollege;
+    private EditText etCustomEmails, etUpdateTitle, etUpdateMessage;
     private Button btnPublishUpdate;
-
-    private TextView tvHistoryCount;
-    private TextView tvEmptyHistory;
-
+    private ProgressBar progressPublish;
+    private TextView tvHistoryCount, tvEmptyHistory;
     private ListView listViewUpdateHistory;
 
-    private FirebaseAuth firebaseAuth;
-    private FirebaseFirestore firestore;
-
-    private final List<String> historyItems = new ArrayList<>();
+    private final List<String> historyLabels = new ArrayList<>();
+    private final List<DocumentSnapshot> historyDocs = new ArrayList<>();
     private ArrayAdapter<String> historyAdapter;
 
+    private final List<String> collegeIds = new ArrayList<>();
+    private final List<String> collegeNames = new ArrayList<>();
+    private ArrayAdapter<String> collegeAdapter;
+
+    private User currentUser;
+
+    private static final String[] CATEGORIES = {"GENERAL", "IMPORTANT", "URGENT", "FEATURE", "MAINTENANCE"};
+    private static final String[] SCOPES = {"All Registered Colleges", "Specific College"};
+    private static final String[] ROLE_PRESETS = {
+            "All Users (Admins + Teachers + Students)",
+            "All Admins",
+            "All Teachers",
+            "All Students",
+            "Admins + Teachers",
+            "Teachers + Students",
+            "Custom Emails"
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         setContentView(R.layout.activity_platform_updates);
 
-        setupSystemBars();
-        initializeFirebase();
-        initializeViews();
+        currentUser = LocalAuthManager.getCurrentLocalUser(this);
+
+        btnBack = findViewById(R.id.btnBack);
+        spinnerUpdateType = findViewById(R.id.spinnerUpdateType);
+        spinnerAudience = findViewById(R.id.spinnerAudience);
+        spinnerSpecificCollege = findViewById(R.id.spinnerSpecificCollege);
+        spinnerRolePreset = findViewById(R.id.spinnerRolePreset);
+        layoutSpecificCollege = findViewById(R.id.layoutSpecificCollege);
+        etCustomEmails = findViewById(R.id.etCustomEmails);
+        etUpdateTitle = findViewById(R.id.etUpdateTitle);
+        etUpdateMessage = findViewById(R.id.etUpdateMessage);
+        btnPublishUpdate = findViewById(R.id.btnPublishUpdate);
+        progressPublish = findViewById(R.id.progressPublish);
+        tvHistoryCount = findViewById(R.id.tvHistoryCount);
+        tvEmptyHistory = findViewById(R.id.tvEmptyHistory);
+        listViewUpdateHistory = findViewById(R.id.listViewUpdateHistory);
+
+        if (btnBack != null) btnBack.setOnClickListener(v -> finish());
+
         setupSpinners();
         setupHistoryList();
-        setupPublishButton();
+        loadColleges();
+        loadHistory();
 
-        loadUpdateHistory();
-    }
-
-
-    // ============================================================
-    // SYSTEM BARS
-    // ============================================================
-
-    private void setupSystemBars() {
-
-        getWindow().setStatusBarColor(
-                Color.rgb(13, 71, 161)
-        );
-
-        getWindow().setNavigationBarColor(
-                Color.BLACK
-        );
-
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().hide();
+        if (btnPublishUpdate != null) {
+            btnPublishUpdate.setOnClickListener(v -> publishAnnouncement());
         }
     }
-
-
-    // ============================================================
-    // FIREBASE
-    // ============================================================
-
-    private void initializeFirebase() {
-
-        firebaseAuth = FirebaseAuth.getInstance();
-        firestore = FirebaseFirestore.getInstance();
-    }
-
-
-    // ============================================================
-    // VIEWS
-    // ============================================================
-
-    private void initializeViews() {
-
-        etUpdateTitle = findViewById(
-                R.id.etUpdateTitle
-        );
-
-        etVersion = findViewById(
-                R.id.etVersion
-        );
-
-        etReleaseNotes = findViewById(
-                R.id.etReleaseNotes
-        );
-
-        spinnerUpdateType = findViewById(
-                R.id.spinnerUpdateType
-        );
-
-        spinnerAudience = findViewById(
-                R.id.spinnerAudience
-        );
-
-        btnPublishUpdate = findViewById(
-                R.id.btnPublishUpdate
-        );
-
-        tvHistoryCount = findViewById(
-                R.id.tvHistoryCount
-        );
-
-        tvEmptyHistory = findViewById(
-                R.id.tvEmptyHistory
-        );
-
-        listViewUpdateHistory = findViewById(
-                R.id.listViewUpdateHistory
-        );
-    }
-
-
-    // ============================================================
-    // SPINNERS
-    // ============================================================
 
     private void setupSpinners() {
+        ArrayAdapter<String> catAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, CATEGORIES);
+        catAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerUpdateType.setAdapter(catAdapter);
 
-        String[] updateTypes = {
-                "New Feature",
-                "Maintenance",
-                "Important Update",
-                "Version Announcement"
-        };
+        ArrayAdapter<String> scopeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, SCOPES);
+        scopeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerAudience.setAdapter(scopeAdapter);
+        spinnerAudience.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                layoutSpecificCollege.setVisibility(pos == 1 ? View.VISIBLE : View.GONE);
+            }
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
 
-        ArrayAdapter<String> typeAdapter =
-                new ArrayAdapter<>(
-                        this,
-                        android.R.layout.simple_spinner_item,
-                        updateTypes
-                );
+        collegeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, collegeNames);
+        collegeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerSpecificCollege.setAdapter(collegeAdapter);
 
-        typeAdapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item
-        );
-
-        spinnerUpdateType.setAdapter(
-                typeAdapter
-        );
-
-
-        String[] audiences = {
-                "All Registered Colleges",
-                "Active Colleges Only"
-        };
-
-        ArrayAdapter<String> audienceAdapter =
-                new ArrayAdapter<>(
-                        this,
-                        android.R.layout.simple_spinner_item,
-                        audiences
-                );
-
-        audienceAdapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item
-        );
-
-        spinnerAudience.setAdapter(
-                audienceAdapter
-        );
+        ArrayAdapter<String> roleAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, ROLE_PRESETS);
+        roleAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerRolePreset.setAdapter(roleAdapter);
+        spinnerRolePreset.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                etCustomEmails.setVisibility(pos == 6 ? View.VISIBLE : View.GONE);
+            }
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
     }
-
-
-    // ============================================================
-    // HISTORY LIST
-    // ============================================================
 
     private void setupHistoryList() {
+        historyAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, historyLabels);
+        listViewUpdateHistory.setAdapter(historyAdapter);
+        listViewUpdateHistory.setOnItemClickListener((parent, view, pos, id) -> {
+            if (pos < 0 || pos >= historyDocs.size()) return;
+            DocumentSnapshot doc = historyDocs.get(pos);
+            String title = doc.getString("title");
+            String msg = doc.getString("message");
+            String cat = doc.getString("category");
+            if (cat == null) cat = doc.getString("type");
+            String preset = doc.getString("audiencePreset");
+            if (preset == null) preset = doc.getString("audienceScope");
+            Long created = doc.getLong("createdAt");
+            String when = PlatformSyncHelper.formatTimestamp(created != null ? created : 0L);
 
-        historyAdapter =
-                new ArrayAdapter<>(
-                        this,
-                        android.R.layout.simple_list_item_1,
-                        historyItems
-                );
+            new AlertDialog.Builder(this)
+                    .setTitle(title != null ? title : "Announcement")
+                    .setMessage("Category: " + (cat != null ? cat : "GENERAL") +
+                            "\nAudience: " + (preset != null ? preset : "All Colleges") +
+                            "\nPublished: " + when +
+                            "\n\n" + (msg != null ? msg : ""))
+                    .setPositiveButton("Close", null)
+                    .show();
+        });
+    }
 
-        listViewUpdateHistory.setAdapter(
-                historyAdapter
-        );
+    private void loadColleges() {
+        FirebaseHelper.getCollegesRef().get().addOnSuccessListener(snap -> {
+            collegeIds.clear();
+            collegeNames.clear();
+            for (DocumentSnapshot d : snap.getDocuments()) {
+                if (Boolean.TRUE.equals(d.getBoolean("deleted"))) continue;
+                String cid = d.getString("id");
+                if (cid == null || cid.trim().isEmpty()) cid = d.getId();
+                String cname = d.getString("name");
+                if (cname == null || cname.trim().isEmpty()) cname = cid;
+                collegeIds.add(cid);
+                collegeNames.add(cname);
+            }
+            collegeAdapter.notifyDataSetChanged();
+        });
+    }
 
-        listViewUpdateHistory.setOnItemClickListener(
-                (parent, view, position, id) -> {
-
-                    Toast.makeText(
-                            PlatformUpdatesActivity.this,
-                            "Published update history item",
-                            Toast.LENGTH_SHORT
-                    ).show();
+    private void loadHistory() {
+        FirebaseHelper.getAnnouncementsRef().get().addOnSuccessListener(annSnap -> {
+            List<DocumentSnapshot> merged = new ArrayList<>(annSnap.getDocuments());
+            FirebaseHelper.getPlatformUpdatesRef().get().addOnSuccessListener(updSnap -> {
+                for (DocumentSnapshot u : updSnap.getDocuments()) {
+                    boolean exists = false;
+                    for (DocumentSnapshot m : merged) {
+                        if (m.getId().equals(u.getId()) || m.getId().equals(u.getString("announcementId"))) {
+                            exists = true;
+                            break;
+                        }
+                    }
+                    if (!exists) merged.add(u);
                 }
-        );
+                Collections.sort(merged, (a, b) -> {
+                    long tA = a.getLong("createdAt") != null ? a.getLong("createdAt") : 0L;
+                    long tB = b.getLong("createdAt") != null ? b.getLong("createdAt") : 0L;
+                    return Long.compare(tB, tA);
+                });
+
+                historyDocs.clear();
+                historyLabels.clear();
+                for (DocumentSnapshot doc : merged) {
+                    historyDocs.add(doc);
+                    String cat = doc.getString("category");
+                    if (cat == null) cat = doc.getString("type");
+                    String title = doc.getString("title");
+                    Long ts = doc.getLong("createdAt");
+                    String when = PlatformSyncHelper.formatTimestamp(ts != null ? ts : 0L);
+                    historyLabels.add("[" + (cat != null ? cat : "GENERAL") + "] " +
+                            (title != null ? title : "Announcement") + "\n" + when);
+                }
+                historyAdapter.notifyDataSetChanged();
+                tvHistoryCount.setText("Published Announcements History (" + historyDocs.size() + ")");
+                tvEmptyHistory.setVisibility(historyDocs.isEmpty() ? View.VISIBLE : View.GONE);
+            });
+        });
     }
 
-
-    // ============================================================
-    // PUBLISH BUTTON
-    // ============================================================
-
-    private void setupPublishButton() {
-
-        btnPublishUpdate.setOnClickListener(
-                view -> publishPlatformUpdate()
-        );
-    }
-
-
-    // ============================================================
-    // PUBLISH UPDATE
-    // ============================================================
-
-    private void publishPlatformUpdate() {
-
-        String title =
-                etUpdateTitle.getText()
-                        .toString()
-                        .trim();
-
-        String version =
-                etVersion.getText()
-                        .toString()
-                        .trim();
-
-        String releaseNotes =
-                etReleaseNotes.getText()
-                        .toString()
-                        .trim();
-
-
-        // --------------------------------------------------------
-        // VALIDATION
-        // --------------------------------------------------------
-
-        if (TextUtils.isEmpty(title)) {
-
-            etUpdateTitle.setError(
-                    "Enter update title"
-            );
-
-            etUpdateTitle.requestFocus();
-
+    private void publishAnnouncement() {
+        String title = etUpdateTitle.getText().toString().trim();
+        String message = etUpdateMessage.getText().toString().trim();
+        if (title.isEmpty()) {
+            etUpdateTitle.setError("Enter announcement title");
+            return;
+        }
+        if (message.isEmpty()) {
+            etUpdateMessage.setError("Enter announcement description");
             return;
         }
 
-
-        if (TextUtils.isEmpty(version)) {
-
-            etVersion.setError(
-                    "Enter version"
-            );
-
-            etVersion.requestFocus();
-
-            return;
+        String category = CATEGORIES[spinnerUpdateType.getSelectedItemPosition()];
+        boolean specificCollege = spinnerAudience.getSelectedItemPosition() == 1;
+        String scope = specificCollege ? "SPECIFIC_COLLEGE" : "ALL_COLLEGES";
+        String targetCollegeId = null;
+        String targetCollegeName = null;
+        if (specificCollege) {
+            int cIdx = spinnerSpecificCollege.getSelectedItemPosition();
+            if (cIdx < 0 || cIdx >= collegeIds.size()) {
+                Toast.makeText(this, "Please wait for colleges to load or select a college", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            targetCollegeId = collegeIds.get(cIdx);
+            targetCollegeName = collegeNames.get(cIdx);
         }
 
-
-        if (TextUtils.isEmpty(releaseNotes)) {
-
-            etReleaseNotes.setError(
-                    "Enter release notes"
-            );
-
-            etReleaseNotes.requestFocus();
-
-            return;
+        int roleIdx = spinnerRolePreset.getSelectedItemPosition();
+        String presetCode;
+        List<String> targetRoles = new ArrayList<>();
+        switch (roleIdx) {
+            case 1:
+                presetCode = "ALL_ADMINS";
+                targetRoles.add("COLLEGE_ADMIN");
+                break;
+            case 2:
+                presetCode = "ALL_TEACHERS";
+                targetRoles.add("TEACHER");
+                break;
+            case 3:
+                presetCode = "ALL_STUDENTS";
+                targetRoles.add("STUDENT");
+                break;
+            case 4:
+                presetCode = "ADMINS_AND_TEACHERS";
+                targetRoles.add("COLLEGE_ADMIN");
+                targetRoles.add("TEACHER");
+                break;
+            case 5:
+                presetCode = "TEACHERS_AND_STUDENTS";
+                targetRoles.add("TEACHER");
+                targetRoles.add("STUDENT");
+                break;
+            case 6:
+                presetCode = "CUSTOM";
+                targetRoles.addAll(Arrays.asList("COLLEGE_ADMIN", "TEACHER", "STUDENT"));
+                break;
+            default:
+                presetCode = "ALL_USERS";
+                targetRoles.addAll(Arrays.asList("COLLEGE_ADMIN", "TEACHER", "STUDENT"));
+                break;
         }
 
-
-        // --------------------------------------------------------
-        // CURRENT USER
-        // --------------------------------------------------------
-
-        FirebaseUser currentUser =
-                firebaseAuth.getCurrentUser();
-
-
-        if (currentUser == null) {
-
-            Toast.makeText(
-                    this,
-                    "Owner session not found. Please login again.",
-                    Toast.LENGTH_LONG
-            ).show();
-
-            return;
+        List<String> customEmails = new ArrayList<>();
+        if (roleIdx == 6) {
+            String raw = etCustomEmails.getText().toString().trim();
+            if (raw.isEmpty()) {
+                etCustomEmails.setError("Enter at least one recipient email");
+                return;
+            }
+            for (String part : raw.split("[,;\\s]+")) {
+                if (!part.trim().isEmpty()) customEmails.add(part.trim().toLowerCase());
+            }
         }
-
-
-        // --------------------------------------------------------
-        // TYPE
-        // --------------------------------------------------------
-
-        String updateType =
-                spinnerUpdateType
-                        .getSelectedItem()
-                        .toString();
-
-        String updateTypeCode =
-                getUpdateTypeCode(
-                        updateType
-                );
-
-
-        // --------------------------------------------------------
-        // AUDIENCE
-        // --------------------------------------------------------
-
-        String audience =
-                spinnerAudience
-                        .getSelectedItem()
-                        .toString();
-
-        String audienceCode =
-                getAudienceCode(
-                        audience
-                );
-
-
-        // --------------------------------------------------------
-        // DOCUMENT ID
-        // --------------------------------------------------------
-
-        String documentId =
-                "UPDATE_"
-                        + System.currentTimeMillis();
-
-
-        // --------------------------------------------------------
-        // DATA
-        // --------------------------------------------------------
-
-        Map<String, Object> updateData =
-                new HashMap<>();
-
-
-        updateData.put(
-                "title",
-                title
-        );
-
-        updateData.put(
-                "version",
-                version
-        );
-
-        updateData.put(
-                "releaseNotes",
-                releaseNotes
-        );
-
-        updateData.put(
-                "updateType",
-                updateType
-        );
-
-        updateData.put(
-                "updateTypeCode",
-                updateTypeCode
-        );
-
-        updateData.put(
-                "audience",
-                audience
-        );
-
-        updateData.put(
-                "audienceCode",
-                audienceCode
-        );
-
-        updateData.put(
-                "publishedByUid",
-                currentUser.getUid()
-        );
-
-        updateData.put(
-                "publishedByEmail",
-                currentUser.getEmail() == null
-                        ? ""
-                        : currentUser.getEmail()
-        );
-
-        updateData.put(
-                "publishedByRole",
-                User.ROLE_OFFICIAL_OWNER
-        );
-
-        updateData.put(
-                "published",
-                true
-        );
-
-        updateData.put(
-                "active",
-                true
-        );
-
-        updateData.put(
-                "publishedAt",
-                FieldValue.serverTimestamp()
-        );
-
-        updateData.put(
-                "createdAt",
-                FieldValue.serverTimestamp()
-        );
-
-
-        // --------------------------------------------------------
-        // BUTTON
-        // --------------------------------------------------------
 
         btnPublishUpdate.setEnabled(false);
+        progressPublish.setVisibility(View.VISIBLE);
 
-        btnPublishUpdate.setText(
-                "PUBLISHING..."
+        PlatformSyncHelper.publishOwnerAnnouncement(
+                title,
+                message,
+                category,
+                scope,
+                targetCollegeId,
+                targetCollegeName,
+                presetCode,
+                targetRoles,
+                customEmails,
+                currentUser,
+                (success, count, resultMsg) -> {
+                    btnPublishUpdate.setEnabled(true);
+                    progressPublish.setVisibility(View.GONE);
+                    if (success) {
+                        Toast.makeText(this, resultMsg, Toast.LENGTH_LONG).show();
+                        etUpdateTitle.setText("");
+                        etUpdateMessage.setText("");
+                        etCustomEmails.setText("");
+                        loadHistory();
+                    } else {
+                        Toast.makeText(this, "Failed: " + resultMsg, Toast.LENGTH_LONG).show();
+                    }
+                }
         );
-
-
-        // --------------------------------------------------------
-        // FIRESTORE
-        // --------------------------------------------------------
-
-        firestore
-                .collection(
-                        FirebaseHelper.COL_PLATFORM_UPDATES
-                )
-                .document(documentId)
-                .set(updateData)
-                .addOnSuccessListener(unused -> {
-
-                    btnPublishUpdate.setEnabled(
-                            true
-                    );
-
-                    btnPublishUpdate.setText(
-                            "PUBLISH PLATFORM UPDATE"
-                    );
-
-
-                    Toast.makeText(
-                            PlatformUpdatesActivity.this,
-                            "Platform update published successfully!",
-                            Toast.LENGTH_LONG
-                    ).show();
-
-
-                    clearPublishForm();
-
-                    loadUpdateHistory();
-
-                })
-                .addOnFailureListener(error -> {
-
-                    btnPublishUpdate.setEnabled(
-                            true
-                    );
-
-                    btnPublishUpdate.setText(
-                            "PUBLISH PLATFORM UPDATE"
-                    );
-
-
-                    Toast.makeText(
-                            PlatformUpdatesActivity.this,
-                            "Failed to publish update: "
-                                    + error.getMessage(),
-                            Toast.LENGTH_LONG
-                    ).show();
-                });
-    }
-
-
-    // ============================================================
-    // UPDATE TYPE CODE
-    // ============================================================
-
-    private String getUpdateTypeCode(
-            String type
-    ) {
-
-        if ("New Feature".equals(type)) {
-
-            return "NEW_FEATURE";
-        }
-
-        if ("Maintenance".equals(type)) {
-
-            return "MAINTENANCE";
-        }
-
-        if ("Important Update".equals(type)) {
-
-            return "IMPORTANT_UPDATE";
-        }
-
-        if ("Version Announcement".equals(type)) {
-
-            return "VERSION_ANNOUNCEMENT";
-        }
-
-        return "GENERAL";
-    }
-
-
-    // ============================================================
-    // AUDIENCE CODE
-    // ============================================================
-
-    private String getAudienceCode(
-            String audience
-    ) {
-
-        if ("All Registered Colleges".equals(audience)) {
-
-            return "ALL_COLLEGES";
-        }
-
-        if ("Active Colleges Only".equals(audience)) {
-
-            return "ACTIVE_COLLEGES";
-        }
-
-        return "ALL_COLLEGES";
-    }
-
-
-    // ============================================================
-    // CLEAR FORM
-    // ============================================================
-
-    private void clearPublishForm() {
-
-        etUpdateTitle.setText("");
-
-        etVersion.setText("");
-
-        etReleaseNotes.setText("");
-
-        spinnerUpdateType.setSelection(0);
-
-        spinnerAudience.setSelection(0);
-    }
-
-
-    // ============================================================
-    // LOAD HISTORY
-    // ============================================================
-
-    private void loadUpdateHistory() {
-
-        historyItems.clear();
-
-        historyAdapter.notifyDataSetChanged();
-
-        tvEmptyHistory.setVisibility(
-                View.GONE
-        );
-
-
-        firestore
-                .collection(
-                        FirebaseHelper.COL_PLATFORM_UPDATES
-                )
-                .get()
-                .addOnSuccessListener(
-                        querySnapshot -> {
-
-                            List<DocumentSnapshot> documents =
-                                    new ArrayList<>(
-                                            querySnapshot.getDocuments()
-                                    );
-
-
-                            Collections.sort(
-                                    documents,
-                                    new Comparator<DocumentSnapshot>() {
-
-                                        @Override
-                                        public int compare(
-                                                DocumentSnapshot first,
-                                                DocumentSnapshot second
-                                        ) {
-
-                                            long firstTime =
-                                                    getTimestampMillis(
-                                                            first.get(
-                                                                    "publishedAt"
-                                                            )
-                                                    );
-
-                                            long secondTime =
-                                                    getTimestampMillis(
-                                                            second.get(
-                                                                    "publishedAt"
-                                                            )
-                                                    );
-
-
-                                            return Long.compare(
-                                                    secondTime,
-                                                    firstTime
-                                            );
-                                        }
-                                    }
-                            );
-
-
-                            // ------------------------------------
-                            // EMPTY
-                            // ------------------------------------
-
-                            if (documents.isEmpty()) {
-
-                                tvHistoryCount.setText(
-                                        "0 Published Updates"
-                                );
-
-                                tvEmptyHistory.setText(
-                                        "No platform updates published yet."
-                                );
-
-                                tvEmptyHistory.setVisibility(
-                                        View.VISIBLE
-                                );
-
-                                historyAdapter.notifyDataSetChanged();
-
-                                return;
-                            }
-
-
-                            // ------------------------------------
-                            // HISTORY
-                            // ------------------------------------
-
-                            for (DocumentSnapshot document :
-                                    documents) {
-
-                                String title =
-                                        getStringValue(
-                                                document,
-                                                "title",
-                                                "Untitled Update"
-                                        );
-
-
-                                String version =
-                                        getStringValue(
-                                                document,
-                                                "version",
-                                                "N/A"
-                                        );
-
-
-                                String updateType =
-                                        getStringValue(
-                                                document,
-                                                "updateType",
-                                                "General"
-                                        );
-
-
-                                String audience =
-                                        getStringValue(
-                                                document,
-                                                "audience",
-                                                "All Registered Colleges"
-                                        );
-
-
-                                String publisher =
-                                        getStringValue(
-                                                document,
-                                                "publishedByEmail",
-                                                "Official Owner"
-                                        );
-
-
-                                String dateText =
-                                        formatTimestamp(
-                                                document.get(
-                                                        "publishedAt"
-                                                )
-                                        );
-
-
-                                String historyText =
-                                        title
-                                                + "\nVersion: "
-                                                + version
-                                                + "\nType: "
-                                                + updateType
-                                                + "\nAudience: "
-                                                + audience
-                                                + "\nPublished by: "
-                                                + publisher
-                                                + "\nPublished: "
-                                                + dateText;
-
-
-                                historyItems.add(
-                                        historyText
-                                );
-                            }
-
-
-                            tvHistoryCount.setText(
-                                    documents.size()
-                                            + " Published Updates"
-                            );
-
-
-                            tvEmptyHistory.setVisibility(
-                                    View.GONE
-                            );
-
-
-                            historyAdapter.notifyDataSetChanged();
-
-                        }
-                )
-                .addOnFailureListener(
-                        error -> {
-
-                            tvHistoryCount.setText(
-                                    "Unable to load history"
-                            );
-
-                            tvEmptyHistory.setText(
-                                    "Could not load published updates.\n"
-                                            + error.getMessage()
-                            );
-
-                            tvEmptyHistory.setVisibility(
-                                    View.VISIBLE
-                            );
-                        }
-                );
-    }
-
-
-    // ============================================================
-    // TIMESTAMP HANDLING
-    // ============================================================
-
-    private long getTimestampMillis(
-            Object value
-    ) {
-
-        if (value == null) {
-
-            return 0L;
-        }
-
-
-        // Firestore Timestamp can be handled
-        // without importing the Timestamp class.
-
-        try {
-
-            java.lang.reflect.Method toDateMethod =
-                    value.getClass()
-                            .getMethod("toDate");
-
-
-            Object result =
-                    toDateMethod.invoke(value);
-
-
-            if (result instanceof Date) {
-
-                return ((Date) result).getTime();
-            }
-
-        } catch (Exception ignored) {
-        }
-
-
-        if (value instanceof Date) {
-
-            return ((Date) value).getTime();
-        }
-
-
-        if (value instanceof Long) {
-
-            return (Long) value;
-        }
-
-
-        if (value instanceof Number) {
-
-            return ((Number) value).longValue();
-        }
-
-
-        return 0L;
-    }
-
-
-    // ============================================================
-    // FORMAT DATE
-    // ============================================================
-
-    private String formatTimestamp(
-            Object value
-    ) {
-
-        long millis =
-                getTimestampMillis(value);
-
-
-        if (millis <= 0L) {
-
-            return "Processing timestamp...";
-        }
-
-
-        Date date =
-                new Date(millis);
-
-
-        SimpleDateFormat formatter =
-                new SimpleDateFormat(
-                        "dd MMM yyyy, hh:mm a",
-                        Locale.getDefault()
-                );
-
-
-        return formatter.format(date);
-    }
-
-
-    // ============================================================
-    // SAFE STRING
-    // ============================================================
-
-    private String getStringValue(
-            DocumentSnapshot document,
-            String field,
-            String fallback
-    ) {
-
-        String value =
-                document.getString(field);
-
-
-        if (value == null ||
-                value.trim().isEmpty()) {
-
-            return fallback;
-        }
-
-
-        return value;
-    }
-
-
-    // ============================================================
-    // BACK
-    // ============================================================
-
-    @Override
-    public void onBackPressed() {
-
-        super.onBackPressed();
     }
 }

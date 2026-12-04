@@ -139,4 +139,40 @@ public class FirebaseHelper {
     public static CollectionReference getProfileChangeRequestsRef() {
         return getFirestore().collection("profile_change_requests");
     }
+
+    public static CollectionReference getAnnouncementsRef() {
+        return getFirestore().collection("announcements");
+    }
+
+    public static CollectionReference getPlatformUpdatesRef() {
+        return getFirestore().collection("platformUpdates");
+    }
+
+    public static CollectionReference getUserNotificationsRef() {
+        return getFirestore().collection("userNotifications");
+    }
+
+    public static CollectionReference getCollegeRegistrationsRef() {
+        return getFirestore().collection("collegeRegistrations");
+    }
+
+    public static CollectionReference getCollegePaymentsRef() {
+        return getFirestore().collection("collegePayments");
+    }
+
+    public static CollectionReference getSubscriptionPlansRef() {
+        return getFirestore().collection("subscriptionPlans");
+    }
+
+    public static CollectionReference getSubscriptionRecordsRef() {
+        return getFirestore().collection("subscriptionRecords");
+    }
+
+    public static CollectionReference getPlatformConfigRef() {
+        return getFirestore().collection("platformConfig");
+    }
+
+    public static CollectionReference getOwnerAuditLogsRef() {
+        return getFirestore().collection("ownerAuditLogs");
+    }
 }

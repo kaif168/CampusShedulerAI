@@ -93,9 +93,14 @@
                 android:title="Reports &amp; Analytics" />
 
             <item
+                android:id="@+id/nav_notifications_inbox"
+                android:icon="@android:drawable/ic_dialog_info"
+                android:title="Platform &amp; Owner Notifications" />
+
+            <item
                 android:id="@+id/nav_announcements"
                 android:icon="@android:drawable/ic_menu_call"
-                android:title="Notifications &amp; Broadcasts" />
+                android:title="Send College Broadcast" />
 
         </menu>
 
@@ -104,6 +109,11 @@
     <item android:title="System">
 
         <menu>
+
+            <item
+                android:id="@+id/nav_about"
+                android:icon="@android:drawable/ic_menu_info_details"
+                android:title="About CampusSchedulerAI" />
 
             <item
                 android:id="@+id/nav_support"

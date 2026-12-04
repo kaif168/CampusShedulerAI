@@ -272,7 +272,7 @@ public class AdminDashboardActivity extends AppCompatActivity
 
     private void setupHeaderActionButtons() {
         if (btnNotifications != null) {
-            btnNotifications.setOnClickListener(v -> startActivity(new Intent(this, NotificationManagementActivity.class)));
+            btnNotifications.setOnClickListener(v -> openActivity(StudentNotificationActivity.class));
         }
         if (btnSettings != null) {
             btnSettings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
@@ -582,8 +582,12 @@ public class AdminDashboardActivity extends AppCompatActivity
             openActivity(ReportsActivity.class);
         } else if (itemId == R.id.nav_exam_ia_mgmt) {
             openActivity(IATimetableActivity.class);
+        } else if (itemId == R.id.nav_notifications_inbox) {
+            openActivity(StudentNotificationActivity.class);
         } else if (itemId == R.id.nav_announcements) {
             openActivity(NotificationManagementActivity.class);
+        } else if (itemId == R.id.nav_about) {
+            openActivity(AboutActivity.class);
         } else if (itemId == R.id.nav_support) {
             openActivity(HelpCenterActivity.class);
         } else if (itemId == R.id.nav_settings) {

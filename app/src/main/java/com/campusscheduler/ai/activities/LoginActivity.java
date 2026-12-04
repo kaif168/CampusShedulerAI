@@ -28,8 +28,8 @@ import com.google.firebase.firestore.DocumentSnapshot;
 public class LoginActivity extends AppCompatActivity {
 
     private EditText etEmail, etPassword;
-    private View btnLogin, tvRegisterLink;
-    private TextView tvForgotPassword, tvSecuredFirebase;
+    private View btnLogin, tvRegisterLink, btnRegisterCollege;
+    private TextView tvForgotPassword, tvSecuredFirebase, tvAboutPlatform;
     private ImageButton btnTogglePassword;
     private boolean isPasswordVisible = false;
 
@@ -42,8 +42,10 @@ public class LoginActivity extends AppCompatActivity {
         etPassword = findViewById(R.id.etPassword);
         btnLogin = findViewById(R.id.btnLogin);
         tvRegisterLink = findViewById(R.id.tvRegisterLink);
+        btnRegisterCollege = findViewById(R.id.btnRegisterCollege);
         tvForgotPassword = findViewById(R.id.tvForgotPassword);
         tvSecuredFirebase = findViewById(R.id.tvSecuredFirebase);
+        tvAboutPlatform = findViewById(R.id.tvAboutPlatform);
         btnTogglePassword = findViewById(R.id.btnTogglePassword);
 
         if (btnLogin != null) {
@@ -56,6 +58,14 @@ public class LoginActivity extends AppCompatActivity {
 
         if (tvRegisterLink != null) {
             tvRegisterLink.setOnClickListener(v -> startActivity(new Intent(this, RegisterActivity.class)));
+        }
+
+        if (btnRegisterCollege != null) {
+            btnRegisterCollege.setOnClickListener(v -> startActivity(new Intent(this, CollegeRegistrationActivity.class)));
+        }
+
+        if (tvAboutPlatform != null) {
+            tvAboutPlatform.setOnClickListener(v -> startActivity(new Intent(this, AboutActivity.class)));
         }
 
         if (tvForgotPassword != null) {
@@ -193,14 +203,48 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
+        if (user.isDeleted() || "ARCHIVED".equalsIgnoreCase(user.getAccountStatus())) {
+            FirebaseAuth.getInstance().signOut();
+            if (pd != null) pd.dismiss();
+            UIUtils.showAlert(this, "Account Archived",
+                    "This account has been archived by the Official Owner. Contact 6363351710 for support.");
+            return;
+        }
+
+        if (!user.isActive()
+                || "DEACTIVATED".equalsIgnoreCase(user.getAccountStatus())
+                || "PENDING_VERIFICATION".equalsIgnoreCase(user.getAccountStatus())) {
+            FirebaseAuth.getInstance().signOut();
+            if (pd != null) pd.dismiss();
+            UIUtils.showAlert(this, "Account Inactive or Pending Verification",
+                    "Your account is currently deactivated or awaiting payment verification by the Official Owner. Contact 6363351710.");
+            return;
+        }
+
         String targetCollegeId = user.getCollegeId();
         if (targetCollegeId == null || targetCollegeId.trim().isEmpty()) {
             targetCollegeId = "COLLEGE_1789406176044";
             user.setCollegeId(targetCollegeId);
         }
 
-        CollegeIdentityHelper.resolveCollege(this, targetCollegeId, college -> {
+        final String checkCollegeId = targetCollegeId;
+        CollegeIdentityHelper.resolveCollege(this, checkCollegeId, college -> {
             if (college != null) {
+                boolean isNonOwner = !User.ROLE_OFFICIAL_OWNER.equalsIgnoreCase(user.getRole());
+                String subStatus = college.getSubscriptionStatus();
+                boolean blockedSub = "EXPIRED".equalsIgnoreCase(subStatus)
+                        || "PENDING_PAYMENT".equalsIgnoreCase(subStatus)
+                        || "SUBMITTED_FOR_VERIFICATION".equalsIgnoreCase(subStatus)
+                        || "REJECTED".equalsIgnoreCase(subStatus);
+                if (isNonOwner && (!college.isActive() || blockedSub)) {
+                    FirebaseAuth.getInstance().signOut();
+                    if (pd != null) pd.dismiss();
+                    UIUtils.showAlert(LoginActivity.this, "College Access Restricted",
+                            "This college's subscription or institution status (" +
+                                    (subStatus != null ? subStatus : "INACTIVE") +
+                                    ") is not active yet. Please contact the Official Owner at 6363351710.");
+                    return;
+                }
                 user.setCollegeName(CollegeIdentityHelper.formatCollegeName(college.getName()));
                 user.setCollegeAddress(CollegeIdentityHelper.formatVerifiedAddress(college.getAddress(), user.getCollegeName()));
                 user.setCollegeCode(college.getCode() != null ? college.getCode().toUpperCase() : "CAMPUS");

@@ -11,9 +11,25 @@
             android:icon="@android:drawable/ic_menu_myplaces"
             android:title="Tenant / College Management" />
         <item
+            android:id="@+id/nav_owner_admins"
+            android:icon="@android:drawable/ic_menu_myplaces"
+            android:title="College Admins" />
+        <item
+            android:id="@+id/nav_owner_teachers"
+            android:icon="@android:drawable/ic_menu_agenda"
+            android:title="Teachers &amp; Faculty" />
+        <item
+            android:id="@+id/nav_owner_students"
+            android:icon="@android:drawable/ic_menu_gallery"
+            android:title="Students Directory" />
+        <item
+            android:id="@+id/nav_owner_payments"
+            android:icon="@android:drawable/ic_menu_save"
+            android:title="Subscriptions &amp; Payments" />
+        <item
             android:id="@+id/nav_platform_updates"
             android:icon="@android:drawable/ic_menu_info_details"
-            android:title="Platform Updates &amp; Logs" />
+            android:title="Global Broadcasts &amp; Updates" />
         <item
             android:id="@+id/nav_owner_analytics"
             android:icon="@android:drawable/ic_menu_compass"
@@ -22,6 +38,10 @@
 
     <item android:title="System">
         <menu>
+            <item
+                android:id="@+id/nav_about"
+                android:icon="@android:drawable/ic_menu_info_details"
+                android:title="About CampusSchedulerAI" />
             <item
                 android:id="@+id/nav_support"
                 android:icon="@android:drawable/ic_menu_help"

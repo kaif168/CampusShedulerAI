@@ -19,21 +19,33 @@ import com.campusscheduler.ai.models.NotificationItem;
 import com.campusscheduler.ai.models.User;
 import com.campusscheduler.ai.utils.FirebaseHelper;
 import com.campusscheduler.ai.utils.LocalAuthManager;
+import com.campusscheduler.ai.utils.PlatformSyncHelper;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.android.material.button.MaterialButton;
 import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.QuerySnapshot;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public class StudentNotificationActivity extends AppCompatActivity {
 
     private ImageButton btnBack;
-    private MaterialButton btnClearAll;
+    private MaterialButton btnClearAll, btnMarkAllRead, btnFilterAll, btnFilterUnread, btnFilterImportant;
     private ProgressBar progressBar;
     private TextView tvEmptyState, tvNotificationTitle;
     private RecyclerView rvNotifications;
     private GenericAdapter<NotificationItem> adapter;
-    private List<NotificationItem> notificationList = new ArrayList<>();
+    private final List<NotificationItem> allMatchedList = new ArrayList<>();
+    private final List<NotificationItem> filteredList = new ArrayList<>();
+    private final Set<String> readIds = new HashSet<>();
+    private String activeFilter = "ALL";
     private User currentUser;
 
     @Override
@@ -45,28 +57,35 @@ public class StudentNotificationActivity extends AppCompatActivity {
 
         btnBack = findViewById(R.id.btnBack);
         btnClearAll = findViewById(R.id.btnClearAll);
+        btnMarkAllRead = findViewById(R.id.btnMarkAllRead);
+        btnFilterAll = findViewById(R.id.btnFilterAll);
+        btnFilterUnread = findViewById(R.id.btnFilterUnread);
+        btnFilterImportant = findViewById(R.id.btnFilterImportant);
         progressBar = findViewById(R.id.progressBar);
         tvEmptyState = findViewById(R.id.tvEmptyState);
         tvNotificationTitle = findViewById(R.id.tvNotificationTitle);
         rvNotifications = findViewById(R.id.rvNotifications);
 
         if (btnBack != null) btnBack.setOnClickListener(v -> finish());
+        if (btnClearAll != null) btnClearAll.setOnClickListener(v -> confirmClearAllNotifications());
+        if (btnMarkAllRead != null) btnMarkAllRead.setOnClickListener(v -> markAllRead());
 
-        if (btnClearAll != null) {
-            btnClearAll.setOnClickListener(v -> confirmClearAllNotifications());
-        }
+        if (btnFilterAll != null) btnFilterAll.setOnClickListener(v -> { activeFilter = "ALL"; applyFilter(); });
+        if (btnFilterUnread != null) btnFilterUnread.setOnClickListener(v -> { activeFilter = "UNREAD"; applyFilter(); });
+        if (btnFilterImportant != null) btnFilterImportant.setOnClickListener(v -> { activeFilter = "IMPORTANT"; applyFilter(); });
 
-        boolean isTeacher = currentUser != null && (User.ROLE_TEACHER.equalsIgnoreCase(currentUser.getRole()) || "Faculty".equalsIgnoreCase(currentUser.getRole()));
-        if (tvNotificationTitle != null) {
-            tvNotificationTitle.setText(isTeacher ? "Teacher Notification Center" : "Student Notification Center");
-        }
+        updateRoleTitle();
 
         if (rvNotifications != null) {
             rvNotifications.setLayoutManager(new LinearLayoutManager(this));
-            adapter = new GenericAdapter<>(notificationList, (item, holder) -> {
-                holder.setText(R.id.tvTitle, item.getTitle() != null ? item.getTitle() : "Academic Notification");
-                holder.setText(R.id.tvSubtitle, (item.getMessage() != null ? item.getMessage() : "") +
-                        "\n" + (item.getTimestamp() != null ? item.getTimestamp() : ""));
+            adapter = new GenericAdapter<>(filteredList, (item, holder) -> {
+                String cat = item.getCategory() != null ? item.getCategory().toUpperCase() : "GENERAL";
+                String badge = item.isRead() ? "[Read]" : "[UNREAD]";
+                holder.setText(R.id.tvTitle, badge + " " + (item.getTitle() != null ? item.getTitle() : "Academic Notification"));
+                String formattedWhen = PlatformSyncHelper.formatTimestamp(PlatformSyncHelper.parseTimestampMs(item));
+                String msg = item.getMessage() != null ? item.getMessage() : "";
+                holder.setText(R.id.tvSubtitle, msg + "\n\nCategory: " + cat + "  •  " + formattedWhen + "\n(Tap to view full notice)");
+                holder.itemView.setOnClickListener(v -> openNotificationDetail(item));
             }, R.layout.item_generic);
             rvNotifications.setAdapter(adapter);
         }
@@ -74,10 +93,64 @@ public class StudentNotificationActivity extends AppCompatActivity {
         loadNotifications();
     }
 
+    private void updateRoleTitle() {
+        String role = PlatformSyncHelper.normalizeRole(currentUser != null ? currentUser.getRole() : "");
+        if (tvNotificationTitle == null) return;
+        switch (role) {
+            case "OFFICIAL_OWNER":
+                tvNotificationTitle.setText("Owner Broadcast History");
+                break;
+            case "COLLEGE_ADMIN":
+                tvNotificationTitle.setText("Admin Notifications");
+                break;
+            case "TEACHER":
+                tvNotificationTitle.setText("Teacher Notifications");
+                break;
+            default:
+                tvNotificationTitle.setText("Student Notifications");
+                break;
+        }
+    }
+
+    private void openNotificationDetail(NotificationItem item) {
+        if (item == null) return;
+        if (!item.isRead()) {
+            item.setRead(true);
+            String keyId = item.getAnnouncementId() != null && !item.getAnnouncementId().isEmpty()
+                    ? item.getAnnouncementId() : item.getId();
+            if (keyId != null) readIds.add(keyId);
+            PlatformSyncHelper.markNotificationRead(currentUser, item);
+            applyFilter();
+        }
+        String cat = item.getCategory() != null ? item.getCategory() : "GENERAL";
+        String sender = item.getSenderName() != null ? item.getSenderName() : "CampusSchedulerAI System";
+        String when = PlatformSyncHelper.formatTimestamp(PlatformSyncHelper.parseTimestampMs(item));
+        new AlertDialog.Builder(this)
+                .setTitle(item.getTitle() != null ? item.getTitle() : "Notification Details")
+                .setMessage("Category: " + cat + "\nFrom: " + sender + "\nDate: " + when +
+                        "\n\n" + (item.getMessage() != null ? item.getMessage() : ""))
+                .setPositiveButton("Close", null)
+                .show();
+    }
+
+    private void markAllRead() {
+        for (NotificationItem item : allMatchedList) {
+            if (!item.isRead()) {
+                item.setRead(true);
+                String keyId = item.getAnnouncementId() != null && !item.getAnnouncementId().isEmpty()
+                        ? item.getAnnouncementId() : item.getId();
+                if (keyId != null) readIds.add(keyId);
+                PlatformSyncHelper.markNotificationRead(currentUser, item);
+            }
+        }
+        applyFilter();
+        Toast.makeText(this, "All notifications marked as read.", Toast.LENGTH_SHORT).show();
+    }
+
     private void confirmClearAllNotifications() {
         new AlertDialog.Builder(this)
                 .setTitle("Clear Notifications")
-                .setMessage("Are you sure you want to clear all notifications? The notification badge will be removed.")
+                .setMessage("Clear displayed notifications? Future announcements will still appear.")
                 .setPositiveButton("Clear All", (dialog, which) -> {
                     long now = System.currentTimeMillis();
                     String uid = currentUser != null && currentUser.getUid() != null ? currentUser.getUid() : "default";
@@ -85,17 +158,12 @@ public class StudentNotificationActivity extends AppCompatActivity {
                     SharedPreferences sp = getSharedPreferences("campus_notifs", MODE_PRIVATE);
                     SharedPreferences.Editor editor = sp.edit();
                     editor.putLong("cleared_time_" + uid, now);
-                    if (!email.isEmpty()) {
-                        editor.putLong("cleared_time_" + email, now);
-                    }
+                    if (!email.isEmpty()) editor.putLong("cleared_time_" + email, now);
                     editor.apply();
 
-                    notificationList.clear();
-                    if (adapter != null) adapter.notifyDataSetChanged();
-                    if (tvEmptyState != null) {
-                        tvEmptyState.setVisibility(View.VISIBLE);
-                        tvEmptyState.setText("All notifications have been cleared.");
-                    }
+                    allMatchedList.clear();
+                    filteredList.clear();
+                    applyFilter();
                     Toast.makeText(this, "Notifications cleared.", Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("Cancel", null)
@@ -106,67 +174,102 @@ public class StudentNotificationActivity extends AppCompatActivity {
         if (progressBar != null) progressBar.setVisibility(View.VISIBLE);
         if (tvEmptyState != null) tvEmptyState.setVisibility(View.GONE);
 
-        String collegeId = currentUser != null ? currentUser.getCollegeId() : null;
-        boolean isTeacher = currentUser != null && (User.ROLE_TEACHER.equalsIgnoreCase(currentUser.getRole()) || "Faculty".equalsIgnoreCase(currentUser.getRole()));
-
         String uid = currentUser != null && currentUser.getUid() != null ? currentUser.getUid() : "default";
         String email = currentUser != null && currentUser.getEmail() != null ? currentUser.getEmail().trim().toLowerCase() : "";
         SharedPreferences sp = getSharedPreferences("campus_notifs", MODE_PRIVATE);
         long lastCleared = Math.max(sp.getLong("cleared_time_" + uid, 0),
                 !email.isEmpty() ? sp.getLong("cleared_time_" + email, 0) : 0);
 
-        FirebaseHelper.getNotificationsRef()
-                .get()
-                .addOnSuccessListener(querySnapshots -> {
-                    if (progressBar != null) progressBar.setVisibility(View.GONE);
-                    notificationList.clear();
+        Task<QuerySnapshot> notifTask = FirebaseHelper.getNotificationsRef().get();
+        Task<QuerySnapshot> annTask = FirebaseHelper.getAnnouncementsRef().get();
+        Task<QuerySnapshot> updTask = FirebaseHelper.getPlatformUpdatesRef().get();
+        Task<QuerySnapshot> readTask = FirebaseHelper.getUserNotificationsRef()
+                .whereEqualTo("userUid", uid).get();
 
-                    if (querySnapshots != null && !querySnapshots.isEmpty()) {
-                        for (DocumentSnapshot doc : querySnapshots) {
-                            NotificationItem item = doc.toObject(NotificationItem.class);
-                            if (item != null) {
-                                String rRole = item.getRecipientRole();
-                                String cId = item.getCollegeId();
-
-                                boolean isForUser = rRole == null || rRole.equalsIgnoreCase("All")
-                                        || (isTeacher && (rRole.equalsIgnoreCase("Teacher") || rRole.equalsIgnoreCase("Faculty")))
-                                        || (!isTeacher && rRole.equalsIgnoreCase("Student"));
-                                boolean matchesCollege = collegeId == null || cId == null || cId.isEmpty() || cId.equalsIgnoreCase(collegeId);
-
-                                if (isForUser && matchesCollege) {
-                                    long ts = item.getCreatedAt();
-                                    if (ts <= 0 && item.getTimestamp() != null && item.getTimestamp().matches("\\d+")) {
-                                        try {
-                                            ts = Long.parseLong(item.getTimestamp());
-                                        } catch (Exception ignored) {}
-                                    }
-                                    if (ts > lastCleared) {
-                                        notificationList.add(item);
-                                    }
-                                }
-                            }
-                        }
+        Tasks.whenAllComplete(notifTask, annTask, updTask, readTask).addOnSuccessListener(tasks -> {
+            if (progressBar != null) progressBar.setVisibility(View.GONE);
+            readIds.clear();
+            if (readTask.isSuccessful() && readTask.getResult() != null) {
+                for (DocumentSnapshot r : readTask.getResult().getDocuments()) {
+                    if (Boolean.TRUE.equals(r.getBoolean("read"))) {
+                        String nid = r.getString("notificationId");
+                        if (nid != null) readIds.add(nid);
                     }
+                }
+            }
 
-                    if (notificationList.isEmpty()) {
-                        if (tvEmptyState != null) {
-                            tvEmptyState.setVisibility(View.VISIBLE);
-                            tvEmptyState.setText("No notifications available.");
-                        }
-                    } else {
-                        if (tvEmptyState != null) tvEmptyState.setVisibility(View.GONE);
-                    }
+            Map<String, NotificationItem> deduped = new LinkedHashMap<>();
 
-                    if (adapter != null) adapter.notifyDataSetChanged();
-                })
-                .addOnFailureListener(e -> {
-                    if (progressBar != null) progressBar.setVisibility(View.GONE);
-                    if (tvEmptyState != null) {
-                        tvEmptyState.setVisibility(View.VISIBLE);
-                        tvEmptyState.setText("No notifications available.");
-                    }
-                    notificationList.clear();
-                    if (adapter != null) adapter.notifyDataSetChanged();
-                });
+            // Gather from all three sources so Web + Android broadcasts never get missed
+            List<DocumentSnapshot> candidates = new ArrayList<>();
+            if (notifTask.isSuccessful() && notifTask.getResult() != null) {
+                candidates.addAll(notifTask.getResult().getDocuments());
+            }
+            if (annTask.isSuccessful() && annTask.getResult() != null) {
+                candidates.addAll(annTask.getResult().getDocuments());
+            }
+            if (updTask.isSuccessful() && updTask.getResult() != null) {
+                candidates.addAll(updTask.getResult().getDocuments());
+            }
+
+            for (DocumentSnapshot doc : candidates) {
+                if (!PlatformSyncHelper.doesNotificationMatchUser(doc, currentUser)) continue;
+                NotificationItem item = doc.toObject(NotificationItem.class);
+                if (item == null) continue;
+                if (item.getId() == null || item.getId().trim().isEmpty()) item.setId(doc.getId());
+                if (item.getCreatedAt() <= 0) {
+                    Long cAt = doc.getLong("createdAt");
+                    if (cAt != null) item.setCreatedAt(cAt);
+                }
+                long ts = PlatformSyncHelper.parseTimestampMs(item);
+                if (ts > 0 && ts <= lastCleared) continue;
+
+                String dedupKey = item.getAnnouncementId() != null && !item.getAnnouncementId().trim().isEmpty()
+                        ? item.getAnnouncementId().trim() : item.getId();
+                if (!deduped.containsKey(dedupKey)) {
+                    item.setRead(readIds.contains(dedupKey) || readIds.contains(item.getId()));
+                    deduped.put(dedupKey, item);
+                }
+            }
+
+            allMatchedList.clear();
+            allMatchedList.addAll(deduped.values());
+            Collections.sort(allMatchedList, (a, b) -> Long.compare(
+                    PlatformSyncHelper.parseTimestampMs(b),
+                    PlatformSyncHelper.parseTimestampMs(a)));
+            applyFilter();
+        }).addOnFailureListener(e -> {
+            if (progressBar != null) progressBar.setVisibility(View.GONE);
+            if (tvEmptyState != null) {
+                tvEmptyState.setVisibility(View.VISIBLE);
+                tvEmptyState.setText("Unable to refresh notifications right now.");
+            }
+        });
+    }
+
+    private void applyFilter() {
+        filteredList.clear();
+        int unreadCount = 0;
+        for (NotificationItem item : allMatchedList) {
+            if (!item.isRead()) unreadCount++;
+            String cat = item.getCategory() != null ? item.getCategory().toUpperCase() : "GENERAL";
+            if ("UNREAD".equals(activeFilter)) {
+                if (!item.isRead()) filteredList.add(item);
+            } else if ("IMPORTANT".equals(activeFilter)) {
+                if ("IMPORTANT".equals(cat) || "URGENT".equals(cat)) filteredList.add(item);
+            } else {
+                filteredList.add(item);
+            }
+        }
+        if (btnFilterUnread != null) {
+            btnFilterUnread.setText("Unread (" + unreadCount + ")");
+        }
+        if (adapter != null) adapter.notifyDataSetChanged();
+        if (tvEmptyState != null) {
+            tvEmptyState.setVisibility(filteredList.isEmpty() ? View.VISIBLE : View.GONE);
+            if (filteredList.isEmpty()) {
+                tvEmptyState.setText("No notifications match the selected filter.");
+            }
+        }
     }
 }

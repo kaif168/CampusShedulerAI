@@ -23,7 +23,7 @@ public class SplashActivity extends AppCompatActivity {
                 LocalAuthManager auth = new LocalAuthManager(this);
                 if (auth.isLoggedIn()) {
                     User user = auth.getCurrentUser();
-                    navigateBasedOnRole(user);
+                    verifyActiveStatusAndNavigate(auth, user);
                 } else {
                     navigateToLogin();
                 }
@@ -32,6 +32,32 @@ public class SplashActivity extends AppCompatActivity {
                 navigateToLogin();
             }
         }, 2000);
+    }
+
+    private void verifyActiveStatusAndNavigate(LocalAuthManager auth, User user) {
+        if (user == null || user.getUid() == null || User.ROLE_OFFICIAL_OWNER.equalsIgnoreCase(user.getRole())) {
+            navigateBasedOnRole(user);
+            return;
+        }
+        com.campusscheduler.ai.utils.FirebaseHelper.getUsersRef().document(user.getUid()).get()
+                .addOnSuccessListener(doc -> {
+                    if (doc != null && doc.exists()) {
+                        boolean deleted = Boolean.TRUE.equals(doc.getBoolean("deleted"));
+                        boolean active = !Boolean.FALSE.equals(doc.getBoolean("active"));
+                        String accStatus = doc.getString("accountStatus");
+                        if (deleted || !active
+                                || "DEACTIVATED".equalsIgnoreCase(accStatus)
+                                || "ARCHIVED".equalsIgnoreCase(accStatus)
+                                || "PENDING_VERIFICATION".equalsIgnoreCase(accStatus)) {
+                            com.campusscheduler.ai.utils.FirebaseHelper.getAuth().signOut();
+                            LocalAuthManager.logoutLocalUser(this);
+                            navigateToLogin();
+                            return;
+                        }
+                    }
+                    navigateBasedOnRole(user);
+                })
+                .addOnFailureListener(e -> navigateBasedOnRole(user));
     }
 
     private void navigateToLogin() {

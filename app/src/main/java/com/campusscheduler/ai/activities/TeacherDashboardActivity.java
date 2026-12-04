@@ -2343,6 +2343,8 @@ public class TeacherDashboardActivity extends AppCompatActivity
             openActivity(DepartmentActivity.class);
         } else if (id == R.id.nav_teacher_college) {
             openActivity(CollegeManagementActivity.class);
+        } else if (id == R.id.nav_teacher_about) {
+            openActivity(AboutActivity.class);
         } else if (id == R.id.nav_teacher_help) {
             openActivity(HelpCenterActivity.class);
         } else if (id == R.id.nav_settings) {
