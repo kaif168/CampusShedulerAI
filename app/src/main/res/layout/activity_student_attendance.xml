@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F4F8FC"
+    android:background="@color/purple_bg"
     android:orientation="vertical">
 
     <!-- Header Bar -->
@@ -95,7 +95,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:text="0.0%"
-                            android:textColor="#0D47A1"
+                            android:textColor="@color/purple_dark"
                             android:textSize="28sp"
                             android:textStyle="bold" />
 
@@ -127,7 +127,7 @@
                 android:layout_marginHorizontal="16dp"
                 android:layout_marginTop="18dp"
                 android:text="Subject-Wise Attendance Breakdown"
-                android:textColor="#0F172A"
+                android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -145,7 +145,7 @@
                 android:layout_marginHorizontal="16dp"
                 android:layout_marginTop="18dp"
                 android:text="Date-Wise Attendance History"
-                android:textColor="#0F172A"
+                android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 

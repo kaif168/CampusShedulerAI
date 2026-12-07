@@ -12,7 +12,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="CSE_Internet of Things"
-        android:textColor="#1F1F1F"
+        android:textColor="@color/text_primary"
         android:textSize="18sp"
         android:textStyle="bold" />
 
@@ -59,7 +59,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="7 of 8 attended\n1 missed"
-                    android:textColor="#666666"
+                    android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
             </LinearLayout>
@@ -120,7 +120,7 @@
         <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:background="#FFFFFF"
+            android:background="@color/card_bg"
             android:paddingHorizontal="12dp">
 
             <TextView
@@ -148,7 +148,7 @@
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:layout_marginTop="4dp"
-            android:background="#FFFFFF"
+            android:background="@color/card_bg"
             android:paddingHorizontal="12dp">
 
             <TextView
@@ -176,7 +176,7 @@
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:layout_marginTop="4dp"
-            android:background="#FFFFFF"
+            android:background="@color/card_bg"
             android:paddingHorizontal="12dp">
 
             <TextView

@@ -8,7 +8,7 @@
     android:layout_height="match_parent"
 
     android:orientation="vertical"
-    android:background="#F4F8FC">
+    android:background="@color/purple_bg">
 
     <!-- ========================================================= -->
     <!-- OWNER SETTINGS APP BAR                                    -->
@@ -106,7 +106,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
 
-                app:cardBackgroundColor="@android:color/white"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="3dp"
                 app:cardUseCompatPadding="true">
@@ -127,7 +127,7 @@
 
                         android:text="Account Information"
 
-                        android:textColor="#0D47A1"
+                        android:textColor="@color/purple_dark"
                         android:textSize="17sp"
                         android:textStyle="bold" />
 
@@ -142,7 +142,7 @@
 
                         android:text="Email Address: --"
 
-                        android:textColor="#455A64"
+                        android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
 
 
@@ -156,7 +156,7 @@
 
                         android:text="Phone Number: --"
 
-                        android:textColor="#455A64"
+                        android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
 
 
@@ -170,7 +170,7 @@
 
                         android:text="Account Role: OFFICIAL_OWNER"
 
-                        android:textColor="#455A64"
+                        android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
 
 
@@ -202,6 +202,82 @@
 
 
             <!-- ================================================= -->
+            <!-- THEME SETTINGS CARD                                -->
+            <!-- ================================================= -->
+
+            <androidx.cardview.widget.CardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                app:cardBackgroundColor="@color/card_bg"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="3dp"
+                app:cardUseCompatPadding="true">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Appearance &amp; Theme Settings"
+                        android:textColor="@color/purple_dark"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvSettingsThemeStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Active Theme: System Default"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp" />
+
+                    <RadioGroup
+                        android:id="@+id/rgThemeOptions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="vertical">
+
+                        <RadioButton
+                            android:id="@+id/rbThemeLight"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:paddingVertical="6dp"
+                            android:text="☀  White / Light Theme"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+
+                        <RadioButton
+                            android:id="@+id/rbThemeDark"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:paddingVertical="6dp"
+                            android:text="🌙  Dark Theme"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+
+                        <RadioButton
+                            android:id="@+id/rbThemeSystem"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:paddingVertical="6dp"
+                            android:text="📱  System Default Theme"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+                    </RadioGroup>
+
+                </LinearLayout>
+
+            </androidx.cardview.widget.CardView>
+
+
+            <!-- ================================================= -->
             <!-- INSTITUTION & CAMPUS PROFILE CARD                  -->
             <!-- ================================================= -->
 
@@ -209,7 +285,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                app:cardBackgroundColor="@android:color/white"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="3dp"
                 app:cardUseCompatPadding="true">
@@ -224,7 +300,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Institution &amp; Campus Profile"
-                        android:textColor="#0D47A1"
+                        android:textColor="@color/purple_dark"
                         android:textSize="17sp"
                         android:textStyle="bold" />
 
@@ -234,7 +310,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
                         android:text="Institution: HKBK College of Engineering"
-                        android:textColor="#263238"
+                        android:textColor="@color/text_primary"
                         android:textSize="14sp"
                         android:textStyle="bold" />
 
@@ -244,7 +320,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="Campus Location: Nagawara, Bengaluru, Karnataka 560045"
-                        android:textColor="#1976D2"
+                        android:textColor="@color/purple_700"
                         android:textSize="13sp"
                         android:textStyle="bold" />
 
@@ -254,7 +330,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="College Code: hkbkce"
-                        android:textColor="#455A64"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                     <TextView
@@ -263,7 +339,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="Tenant ID: COLLEGE_1789406176044"
-                        android:textColor="#455A64"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                     <TextView
@@ -272,7 +348,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="Department: Computer Science &amp; Engineering"
-                        android:textColor="#455A64"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                     <TextView
@@ -281,7 +357,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="Official Contact: hkbkadmin@gmail.com • 080-12345678"
-                        android:textColor="#455A64"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                 </LinearLayout>
@@ -300,7 +376,7 @@
 
                 android:layout_marginTop="14dp"
 
-                app:cardBackgroundColor="@android:color/white"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="2dp"
                 app:cardUseCompatPadding="true">
@@ -321,7 +397,7 @@
 
                         android:text="Platform Access"
 
-                        android:textColor="#1565C0"
+                        android:textColor="@color/purple_700"
                         android:textSize="16sp"
                         android:textStyle="bold" />
 
@@ -335,7 +411,7 @@
 
                         android:text="Authorized College Administrator with full academic governance, timetable management, and faculty control for this institution."
 
-                        android:textColor="#607D8B"
+                        android:textColor="@color/text_muted"
                         android:textSize="13sp"
 
                         android:lineSpacingExtra="2dp" />
@@ -356,7 +432,7 @@
 
                 android:layout_marginTop="14dp"
 
-                app:cardBackgroundColor="@android:color/white"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="2dp"
                 app:cardUseCompatPadding="true">
@@ -377,7 +453,7 @@
 
                         android:text="Security"
 
-                        android:textColor="#1565C0"
+                        android:textColor="@color/purple_700"
                         android:textSize="16sp"
                         android:textStyle="bold" />
 
@@ -390,7 +466,7 @@
 
                         android:text="Use the password reset option above to update account credentials. Firebase Authentication remains the source of authentication."
 
-                        android:textColor="#607D8B"
+                        android:textColor="@color/text_muted"
                         android:textSize="13sp"
 
                         android:lineSpacingExtra="2dp" />

@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF"
+    android:background="@color/surface_page"
     android:fillViewport="true">
 
     <LinearLayout
@@ -30,7 +30,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="Welcome Back 👋"
-            android:textColor="#1A1A1A"
+            android:textColor="@color/text_primary"
             android:textSize="26sp"
             android:textStyle="bold" />
 
@@ -40,7 +40,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:text="Sign in to continue to Campus Scheduler"
-            android:textColor="#666666"
+            android:textColor="@color/text_secondary"
             android:textSize="14sp" />
 
         <!-- College Email Field -->
@@ -58,7 +58,7 @@
                 android:layout_centerVertical="true"
                 android:contentDescription="Email Icon"
                 android:src="@android:drawable/ic_dialog_email"
-                app:tint="#5C2D91" />
+                app:tint="@color/purple_700" />
 
             <EditText
                 android:id="@+id/etEmail"
@@ -70,8 +70,8 @@
                 android:inputType="textEmailAddress"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
-                android:textColor="#1F1F1F"
-                android:textColorHint="#9E9E9E"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/gray_600"
                 android:textSize="15sp" />
 
         </RelativeLayout>
@@ -91,7 +91,7 @@
                 android:layout_centerVertical="true"
                 android:contentDescription="Lock Icon"
                 android:src="@android:drawable/ic_lock_lock"
-                app:tint="#5C2D91" />
+                app:tint="@color/purple_700" />
 
             <EditText
                 android:id="@+id/etPassword"
@@ -104,8 +104,8 @@
                 android:inputType="textPassword"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
-                android:textColor="#1F1F1F"
-                android:textColorHint="#9E9E9E"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/gray_600"
                 android:textSize="15sp" />
 
             <ImageButton
@@ -117,7 +117,7 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Toggle Password Visibility"
                 android:src="@android:drawable/ic_menu_view"
-                app:tint="#757575" />
+                app:tint="@color/gray_600" />
 
         </RelativeLayout>
 
@@ -130,7 +130,7 @@
             android:layout_marginTop="12dp"
             android:padding="4dp"
             android:text="Forgot Password?"
-            android:textColor="#5C2D91"
+            android:textColor="@color/purple_700"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -185,23 +185,11 @@
             android:layout_marginTop="20dp"
             android:background="@drawable/bg_create_account_button"
             android:drawableStart="@android:drawable/ic_menu_myplaces"
-            android:drawableTint="#5C2D91"
+            android:drawableTint="@color/purple_700"
             android:paddingHorizontal="24dp"
             android:text="Create New Account"
-            android:textColor="#5C2D91"
+            android:textColor="@color/purple_700"
             android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnRegisterCollege"
-            android:layout_width="match_parent"
-            android:layout_height="46dp"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/bg_create_account_button"
-            android:text="Register New College &amp; Subscription"
-            android:textAllCaps="false"
-            android:textColor="#1565C0"
-            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
@@ -211,7 +199,7 @@
             android:layout_marginTop="14dp"
             android:padding="6dp"
             android:text="About CampusSchedulerAI &amp; Contact"
-            android:textColor="#1565C0"
+            android:textColor="@color/purple_700"
             android:textSize="13sp"
             android:textStyle="bold" />
 

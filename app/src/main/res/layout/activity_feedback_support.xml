@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F4F8FC"
+    android:background="@color/purple_bg"
     android:orientation="vertical">
 
     <!-- Header -->
@@ -71,10 +71,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
-                app:cardBackgroundColor="@android:color/white"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="2dp"
-                app:strokeColor="#E0E0E0"
+                app:strokeColor="@color/card_stroke"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
@@ -87,7 +87,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Submit New Feedback or Support Request"
-                        android:textColor="#0D47A1"
+                        android:textColor="@color/purple_dark"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -168,7 +168,7 @@
                             android:layout_marginStart="10dp"
                             android:layout_weight="1"
                             android:text="No attachment"
-                            android:textColor="#64748B"
+                            android:textColor="@color/text_secondary"
                             android:textSize="11sp" />
                     </LinearLayout>
 
@@ -191,7 +191,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
                 android:text="Feedback &amp; Support History"
-                android:textColor="#0F172A"
+                android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -201,7 +201,7 @@
                 android:layout_height="wrap_content"
                 android:padding="16dp"
                 android:text="No feedback records found."
-                android:textColor="#64748B"
+                android:textColor="@color/text_secondary"
                 android:visibility="gone" />
 
             <androidx.recyclerview.widget.RecyclerView

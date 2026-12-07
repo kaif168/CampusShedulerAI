@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F4F8FC">
+    android:background="@color/purple_bg">
 
     <RelativeLayout
         android:layout_width="match_parent"
@@ -51,7 +51,7 @@
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardBackgroundColor="#FFFFFF"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="3dp">
 
@@ -65,7 +65,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Import Faculty Master Excel"
-                        android:textColor="#0D47A1"
+                        android:textColor="@color/purple_dark"
                         android:textSize="18sp"
                         android:textStyle="bold" />
 
@@ -74,7 +74,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="Supported file: Excel (.xlsx). The prepared HKBK CSE Faculty Master file can be selected here."
-                        android:textColor="#607D8B"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                     <TextView
@@ -82,7 +82,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:text="Existing information will be imported as provided. Missing email, phone, qualification, experience, expertise and other profile information will remain blank."
-                        android:textColor="#455A64"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                     <Button
@@ -101,7 +101,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
                         android:text="No Excel file selected"
-                        android:textColor="#455A64"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                     <Button

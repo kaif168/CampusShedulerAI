@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F4F6F9">
+    android:background="@color/purple_bg">
 
     <!-- Top Action Bar -->
     <LinearLayout
@@ -50,7 +50,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="🤝 Classes Assigned to You as Substitute:"
-                android:textColor="#0D47A1"
+                android:textColor="@color/purple_dark"
                 android:textSize="14.5sp"
                 android:textStyle="bold"
                 android:layout_marginBottom="8dp" />
@@ -62,7 +62,7 @@
                 android:text="No upcoming substitution duties assigned to your profile."
                 android:textColor="#78909C"
                 android:padding="12dp"
-                android:background="#FFFFFF"
+                android:background="@color/card_bg"
                 android:gravity="center"
                 android:layout_marginBottom="16dp" />
 
@@ -90,7 +90,7 @@
                 android:text="None of your teaching sessions have active substitution assignments."
                 android:textColor="#78909C"
                 android:padding="12dp"
-                android:background="#FFFFFF"
+                android:background="@color/card_bg"
                 android:gravity="center"
                 android:layout_marginBottom="16dp" />
 

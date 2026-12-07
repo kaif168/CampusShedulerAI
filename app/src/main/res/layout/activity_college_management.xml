@@ -6,7 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F4F8FC">
+    android:background="@color/purple_bg">
 
     <!-- ===================================================== -->
     <!-- TOP APP BAR -->
@@ -98,7 +98,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Onboard New College"
-                        android:textColor="#0D47A1"
+                        android:textColor="@color/purple_dark"
                         android:textSize="18sp"
                         android:textStyle="bold" />
 
@@ -107,7 +107,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:text="Create a new college tenant in CampusSchedulerAI."
-                        android:textColor="#455A64"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                 </LinearLayout>
@@ -123,7 +123,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                app:cardBackgroundColor="@android:color/white"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="2dp">
 
@@ -137,7 +137,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="College Details"
-                        android:textColor="#0D47A1"
+                        android:textColor="@color/purple_dark"
                         android:textSize="17sp"
                         android:textStyle="bold" />
 
@@ -217,7 +217,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                app:cardBackgroundColor="@android:color/white"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="2dp">
 
@@ -231,7 +231,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Find College"
-                        android:textColor="#0D47A1"
+                        android:textColor="@color/purple_dark"
                         android:textSize="16sp"
                         android:textStyle="bold" />
 
@@ -270,7 +270,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Registered College Tenants"
-                    android:textColor="#0D47A1"
+                    android:textColor="@color/purple_dark"
                     android:textSize="18sp"
                     android:textStyle="bold" />
 
@@ -280,7 +280,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
                     android:text="Showing 0 of 0 registered colleges"
-                    android:textColor="#607D8B"
+                    android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
             </LinearLayout>
@@ -294,7 +294,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="330dp"
                 android:layout_marginTop="10dp"
-                app:cardBackgroundColor="@android:color/white"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="2dp">
 
@@ -318,7 +318,7 @@
                         android:gravity="center"
                         android:padding="28dp"
                         android:text="No colleges registered yet."
-                        android:textColor="#607D8B"
+                        android:textColor="@color/text_secondary"
                         android:textSize="14sp"
                         android:visibility="gone" />
 

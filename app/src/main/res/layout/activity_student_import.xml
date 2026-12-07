@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F4F8FC">
+    android:background="@color/purple_bg">
 
     <RelativeLayout
         android:layout_width="match_parent"
@@ -50,7 +50,7 @@
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardBackgroundColor="#FFFFFF"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="3dp">
 
@@ -64,7 +64,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Import Students (Excel / CSV)"
-                        android:textColor="#0D47A1"
+                        android:textColor="@color/purple_dark"
                         android:textSize="18sp"
                         android:textStyle="bold" />
 
@@ -73,7 +73,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="Supported file formats: Excel (.xlsx) and CSV (.csv). Columns: USN, Student Name, Email, Phone, Semester, Section."
-                        android:textColor="#607D8B"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                     <TextView
@@ -81,7 +81,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:text="Each student record is validated and saved to Cloud Firestore 'students' and 'users' collections with deterministic IDs to avoid duplicate accounts."
-                        android:textColor="#455A64"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                     <Button
@@ -100,7 +100,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
                         android:text="No file selected"
-                        android:textColor="#455A64"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                     <Button

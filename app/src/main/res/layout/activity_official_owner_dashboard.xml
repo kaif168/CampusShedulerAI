@@ -7,7 +7,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fitsSystemWindows="true"
-    android:background="#F4F8FC">
+    android:background="@color/purple_bg">
 
     <!-- ========================================================= -->
     <!-- MAIN CONTENT                                               -->
@@ -17,7 +17,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:background="#F4F8FC">
+        android:background="@color/purple_bg">
 
         <!-- ===================================================== -->
         <!-- TOP APP BAR                                           -->
@@ -153,7 +153,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    app:cardBackgroundColor="@android:color/white"
+                    app:cardBackgroundColor="@color/card_bg"
                     app:cardCornerRadius="16dp"
                     app:cardElevation="2dp"
                     app:cardUseCompatPadding="true">
@@ -198,7 +198,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:text="Active Users: --  •  Deactivated: --  •  Pending Payments: --"
-                            android:textColor="#475569"
+                            android:textColor="@color/text_secondary"
                             android:textSize="12sp" />
                     </LinearLayout>
                 </androidx.cardview.widget.CardView>
@@ -251,7 +251,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="@android:color/white"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="16dp"
                         app:cardElevation="3dp">
 
@@ -306,7 +306,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="@android:color/white"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="16dp"
                         app:cardElevation="3dp">
 
@@ -361,7 +361,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="@android:color/white"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="16dp"
                         app:cardElevation="3dp">
 
@@ -416,7 +416,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="@android:color/white"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="16dp"
                         app:cardElevation="3dp">
 
@@ -467,7 +467,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="@android:color/white"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="16dp"
                         app:cardElevation="2dp">
                         <LinearLayout
@@ -512,7 +512,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="@android:color/white"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="16dp"
                         app:cardElevation="2dp">
                         <LinearLayout
@@ -557,7 +557,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="@android:color/white"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="16dp"
                         app:cardElevation="2dp">
                         <LinearLayout
@@ -602,7 +602,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="@android:color/white"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="16dp"
                         app:cardElevation="2dp">
                         <LinearLayout
@@ -652,7 +652,7 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackground"
-                    app:cardBackgroundColor="@android:color/white"
+                    app:cardBackgroundColor="@color/card_bg"
                     app:cardCornerRadius="16dp"
                     app:cardElevation="2dp"
                     app:cardUseCompatPadding="true">
@@ -709,7 +709,7 @@
         android:layout_height="match_parent"
         android:layout_gravity="start"
         android:fitsSystemWindows="true"
-        android:background="@android:color/white"
+        android:background="@color/card_bg"
         app:headerLayout="@layout/nav_header_owner"
         app:itemIconTint="#1565C0"
         app:itemTextColor="#26384A"

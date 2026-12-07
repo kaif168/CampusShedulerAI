@@ -2354,6 +2354,8 @@ public class TeacherDashboardActivity extends AppCompatActivity
             openActivity(AboutActivity.class);
         } else if (id == R.id.nav_teacher_help) {
             openActivity(HelpCenterActivity.class);
+        } else if (id == R.id.nav_theme_mode) {
+            com.campusscheduler.ai.utils.ThemeHelper.showThemePickerDialog(this, currentUser, this::recreate);
         } else if (id == R.id.nav_settings) {
             openActivity(SettingsActivity.class);
 

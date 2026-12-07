@@ -45,10 +45,17 @@ public class SplashActivity extends AppCompatActivity {
                         boolean deleted = Boolean.TRUE.equals(doc.getBoolean("deleted"));
                         boolean active = !Boolean.FALSE.equals(doc.getBoolean("active"));
                         String accStatus = doc.getString("accountStatus");
+                        String apprStatus = doc.getString("approvalStatus");
                         if (deleted || !active
                                 || "DEACTIVATED".equalsIgnoreCase(accStatus)
+                                || "SUSPENDED".equalsIgnoreCase(accStatus)
                                 || "ARCHIVED".equalsIgnoreCase(accStatus)
-                                || "PENDING_VERIFICATION".equalsIgnoreCase(accStatus)) {
+                                || "PENDING".equalsIgnoreCase(accStatus)
+                                || "PENDING_APPROVAL".equalsIgnoreCase(accStatus)
+                                || "PENDING_VERIFICATION".equalsIgnoreCase(accStatus)
+                                || "REJECTED".equalsIgnoreCase(accStatus)
+                                || "pending".equalsIgnoreCase(apprStatus)
+                                || "rejected".equalsIgnoreCase(apprStatus)) {
                             com.campusscheduler.ai.utils.FirebaseHelper.getAuth().signOut();
                             LocalAuthManager.logoutLocalUser(this);
                             navigateToLogin();

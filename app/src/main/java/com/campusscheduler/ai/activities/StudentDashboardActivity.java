@@ -559,6 +559,8 @@ public class StudentDashboardActivity extends AppCompatActivity implements Navig
             openActivity(StudentSubjectsActivity.class);
         } else if (itemId == R.id.nav_calendar) {
             openActivity(TeacherCalendarActivity.class);
+        } else if (itemId == R.id.nav_theme_mode) {
+            com.campusscheduler.ai.utils.ThemeHelper.showThemePickerDialog(this, currentUser, this::recreate);
         } else if (itemId == R.id.nav_settings) {
             openActivity(SettingsActivity.class);
         } else if (itemId == R.id.nav_profile_change_requests) {

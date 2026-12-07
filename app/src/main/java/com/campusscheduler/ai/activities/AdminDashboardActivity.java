@@ -552,6 +552,8 @@ public class AdminDashboardActivity extends AppCompatActivity
 
         if (itemId == R.id.nav_admin_dashboard) {
             // Already here
+        } else if (itemId == R.id.nav_registration_requests) {
+            openActivity(AdminRegistrationRequestsActivity.class);
         } else if (itemId == R.id.nav_ai_timetable_gen) {
             openActivity(TimetableGeneratorActivity.class);
         } else if (itemId == R.id.nav_faculty_mgmt) {
@@ -598,6 +600,8 @@ public class AdminDashboardActivity extends AppCompatActivity
             openActivity(AboutActivity.class);
         } else if (itemId == R.id.nav_support) {
             openActivity(HelpCenterActivity.class);
+        } else if (itemId == R.id.nav_theme_mode) {
+            com.campusscheduler.ai.utils.ThemeHelper.showThemePickerDialog(this, currentUser, this::recreate);
         } else if (itemId == R.id.nav_settings) {
             openActivity(SettingsActivity.class);
         } else if (itemId == R.id.nav_logout) {

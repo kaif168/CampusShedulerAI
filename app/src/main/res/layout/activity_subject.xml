@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F4F8FC">
+    android:background="@color/purple_bg">
 
     <!-- TOP HEADER -->
     <RelativeLayout
@@ -74,7 +74,7 @@
         android:paddingEnd="12dp"
         android:paddingTop="10dp"
         android:paddingBottom="6dp"
-        android:background="#FFFFFF"
+        android:background="@color/card_bg"
         android:elevation="1dp">
 
         <!-- SEARCH INPUT -->
@@ -87,7 +87,7 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:textSize="13sp"
-            android:textColor="#263238"
+            android:textColor="@color/text_primary"
             android:maxLines="1"
             android:inputType="text" />
 

@@ -153,6 +153,11 @@ public class User implements Serializable {
     private String accountStatus;
     private boolean deleted;
     private String subscriptionStatus;
+    private String approvalStatus;
+    private String rejectionReason;
+    private String approvedByUid;
+    private long approvedAt;
+    private String themePreference;
 
     public String getAccountStatus() { return accountStatus; }
     public void setAccountStatus(String accountStatus) { this.accountStatus = accountStatus; }
@@ -162,4 +167,19 @@ public class User implements Serializable {
 
     public String getSubscriptionStatus() { return subscriptionStatus; }
     public void setSubscriptionStatus(String subscriptionStatus) { this.subscriptionStatus = subscriptionStatus; }
+
+    public String getApprovalStatus() { return approvalStatus; }
+    public void setApprovalStatus(String approvalStatus) { this.approvalStatus = approvalStatus; }
+
+    public String getRejectionReason() { return rejectionReason; }
+    public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
+
+    public String getApprovedByUid() { return approvedByUid; }
+    public void setApprovedByUid(String approvedByUid) { this.approvedByUid = approvedByUid; }
+
+    public long getApprovedAt() { return approvedAt; }
+    public void setApprovedAt(long approvedAt) { this.approvedAt = approvedAt; }
+
+    public String getThemePreference() { return themePreference; }
+    public void setThemePreference(String themePreference) { this.themePreference = themePreference; }
 }

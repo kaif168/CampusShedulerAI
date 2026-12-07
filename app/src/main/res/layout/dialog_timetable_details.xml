@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="#F4F8FC"
+    android:background="@color/purple_bg"
     android:padding="16dp">
 
     <LinearLayout
@@ -21,7 +21,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="#FFFFFF"
+                android:background="@color/card_bg"
                 android:gravity="center_horizontal"
                 android:orientation="vertical"
                 android:padding="16dp">
@@ -43,7 +43,7 @@
                     android:layout_marginTop="8dp"
                     android:gravity="center"
                     android:text="HKBK COLLEGE OF ENGINEERING"
-                    android:textColor="#0D47A1"
+                    android:textColor="@color/purple_dark"
                     android:textSize="17sp"
                     android:textStyle="bold" />
 
@@ -71,7 +71,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:text="AI Timetable Preview"
-                    android:textColor="#263238"
+                    android:textColor="@color/text_primary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
@@ -99,7 +99,7 @@
                     android:paddingEnd="12dp"
                     android:paddingBottom="3dp"
                     android:text="OFFICIAL CLASS TIMETABLE • PUBLISHED"
-                    android:textColor="#0D47A1"
+                    android:textColor="@color/purple_dark"
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
@@ -165,7 +165,7 @@
             android:layout_marginTop="14dp"
             android:layout_marginBottom="6dp"
             android:text="Class Schedule &amp; Allocations"
-            android:textColor="#0D47A1"
+            android:textColor="@color/purple_dark"
             android:textSize="14sp"
             android:textStyle="bold" />
 

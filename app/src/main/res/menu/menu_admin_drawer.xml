@@ -9,6 +9,11 @@
             android:title="Live Overview Dashboard" />
 
         <item
+            android:id="@+id/nav_registration_requests"
+            android:icon="@android:drawable/ic_menu_myplaces"
+            android:title="User Registration Requests" />
+
+        <item
             android:id="@+id/nav_ai_timetable_gen"
             android:icon="@android:drawable/ic_menu_month"
             android:title="AI Timetable Generator" />
@@ -127,6 +132,11 @@
                 android:id="@+id/nav_support"
                 android:icon="@android:drawable/ic_menu_help"
                 android:title="Campus Support" />
+
+            <item
+                android:id="@+id/nav_theme_mode"
+                android:icon="@android:drawable/ic_menu_view"
+                android:title="App Theme (Dark / Light / System)" />
 
             <item
                 android:id="@+id/nav_settings"

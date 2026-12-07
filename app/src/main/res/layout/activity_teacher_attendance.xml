@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F4F8FC">
+    android:background="@color/purple_bg">
 
     <!-- Top Blue Header -->
     <RelativeLayout
@@ -91,7 +91,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Class Session:"
-                android:textColor="#0D47A1"
+                android:textColor="@color/purple_dark"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -210,7 +210,7 @@
         android:layout_margin="24dp"
         android:gravity="center"
         android:text="No students found for the selected session."
-        android:textColor="#757575"
+        android:textColor="@color/text_secondary"
         android:textSize="14sp"
         android:visibility="gone" />
 

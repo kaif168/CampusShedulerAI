@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary_blue">#60A5FA</color>
+    <color name="primary_blue_dark">#93C5FD</color>
+    <color name="primary_blue_light">#3B82F6</color>
+    <color name="accent_blue">#60A5FA</color>
+    <color name="light_blue_50">#172554</color>
+    <color name="light_blue_100">#1E3A8A</color>
+    <color name="light_blue_200">#1D4ED8</color>
+    <color name="background_blue_light">#090E1A</color>
+
+    <!-- Semantic Surface & Typography Tokens (Dark Mode) -->
+    <color name="purple_200">#60A5FA</color>
+    <color name="purple_500">#3B82F6</color>
+    <color name="purple_700">#60A5FA</color>
+    <color name="purple_dark">#93C5FD</color>
+    <color name="purple_bg">#090E1A</color>
+    <color name="purple_header_bg">#0F172A</color>
+
+    <color name="gray_100">#1E293B</color>
+    <color name="gray_200">#334155</color>
+    <color name="gray_600">#94A3B8</color>
+    <color name="gray_700">#CBD5E1</color>
+    <color name="gray_800">#E2E8F0</color>
+    <color name="card_bg">#111827</color>
+    <color name="card_stroke">#263248</color>
+    <color name="surface_page">#090E1A</color>
+    <color name="surface_input">#1E293B</color>
+    <color name="stroke_input">#334155</color>
+    <color name="text_primary">#F1F5F9</color>
+    <color name="text_secondary">#CBD5E1</color>
+    <color name="text_muted">#94A3B8</color>
+</resources>

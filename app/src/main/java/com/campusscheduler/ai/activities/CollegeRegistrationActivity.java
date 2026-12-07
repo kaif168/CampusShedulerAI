@@ -47,7 +47,7 @@ public class CollegeRegistrationActivity extends AppCompatActivity {
     private TextView tvSubmittedSummary, tvRegSelectedAmount, tvRegUpiId, tvCardGatewayNotice, tvProofStatus;
     private LinearLayout layoutRegistrationForm, panelRegQr, panelRegUpi, panelRegCard, panelProofFields;
     private EditText etRegCollegeName, etRegCollegeCode, etRegCollegeAddress;
-    private EditText etRegAdminName, etRegAdminEmail, etRegAdminPhone, etRegAdminPassword, etRegUtr;
+    private EditText etRegAdminName, etRegAdminEmail, etRegAdminPhone, etRegAdminPassword, etRegAdminConfirmPassword, etRegUtr;
     private Spinner spinnerRegPlans;
     private RadioGroup rgPaymentMethod;
     private ImageView ivRegOfficialQr;
@@ -114,6 +114,7 @@ public class CollegeRegistrationActivity extends AppCompatActivity {
         etRegAdminEmail = findViewById(R.id.etRegAdminEmail);
         etRegAdminPhone = findViewById(R.id.etRegAdminPhone);
         etRegAdminPassword = findViewById(R.id.etRegAdminPassword);
+        etRegAdminConfirmPassword = findViewById(R.id.etRegAdminConfirmPassword);
 
         spinnerRegPlans = findViewById(R.id.spinnerRegPlans);
         tvRegSelectedAmount = findViewById(R.id.tvRegSelectedAmount);
@@ -290,6 +291,8 @@ public class CollegeRegistrationActivity extends AppCompatActivity {
         String aEmail = etRegAdminEmail.getText().toString().trim().toLowerCase(Locale.ROOT);
         String aPhone = etRegAdminPhone.getText().toString().trim();
         String aPass = etRegAdminPassword.getText().toString().trim();
+        String aConfirmPass = etRegAdminConfirmPassword != null && etRegAdminConfirmPassword.getText() != null
+                ? etRegAdminConfirmPassword.getText().toString().trim() : aPass;
         String utr = etRegUtr.getText().toString().trim();
 
         if (cName.isEmpty() || cCode.isEmpty() || cAddr.isEmpty() || aName.isEmpty() || aEmail.isEmpty() || aPhone.isEmpty()) {
@@ -298,6 +301,14 @@ public class CollegeRegistrationActivity extends AppCompatActivity {
         }
         if (aPass.length() < 6) {
             etRegAdminPassword.setError("Minimum 6 characters required");
+            return;
+        }
+        if (!aPass.equals(aConfirmPass)) {
+            if (etRegAdminConfirmPassword != null) {
+                etRegAdminConfirmPassword.setError("Passwords do not match");
+            } else {
+                Toast.makeText(this, "Admin password and confirm password do not match.", Toast.LENGTH_SHORT).show();
+            }
             return;
         }
         if (computedAmount <= 0) {
@@ -379,6 +390,7 @@ public class CollegeRegistrationActivity extends AppCompatActivity {
                 adminDoc.put("active", false);
                 adminDoc.put("deleted", false);
                 adminDoc.put("accountStatus", "PENDING_VERIFICATION");
+                adminDoc.put("approvalStatus", "pending");
                 adminDoc.put("subscriptionStatus", "SUBMITTED_FOR_VERIFICATION");
                 adminDoc.put("createdAt", now);
                 batch.set(FirebaseHelper.getUsersRef().document(adminUid), adminDoc);

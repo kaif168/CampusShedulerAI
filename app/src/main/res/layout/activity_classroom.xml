@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F4F8FC"
+    android:background="@color/purple_bg"
     android:orientation="vertical">
 
     <!-- Top App Bar -->
@@ -72,7 +72,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_margin="10dp"
-        app:cardBackgroundColor="#FFFFFF"
+        app:cardBackgroundColor="@color/card_bg"
         app:cardCornerRadius="12dp"
         app:cardElevation="2dp">
 
@@ -94,7 +94,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="Loading campus inventory..."
-                    android:textColor="#0D47A1"
+                    android:textColor="@color/purple_dark"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 

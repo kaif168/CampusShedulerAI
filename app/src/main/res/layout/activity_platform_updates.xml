@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F4F8FC"
+    android:background="@color/purple_bg"
     android:orientation="vertical">
 
     <RelativeLayout
@@ -81,7 +81,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Targeted Multi-Tenant Broadcasting"
-                        android:textColor="#0D47A1"
+                        android:textColor="@color/purple_dark"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
@@ -99,10 +99,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
-                app:cardBackgroundColor="@android:color/white"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="2dp"
-                app:strokeColor="#E0E0E0"
+                app:strokeColor="@color/card_stroke"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
@@ -263,7 +263,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
                 android:text="Published Announcements History (0)"
-                android:textColor="#0F172A"
+                android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -273,14 +273,14 @@
                 android:layout_height="wrap_content"
                 android:padding="16dp"
                 android:text="No global announcements published yet."
-                android:textColor="#64748B"
+                android:textColor="@color/text_secondary"
                 android:visibility="gone" />
 
             <ListView
                 android:id="@+id/listViewUpdateHistory"
                 android:layout_width="match_parent"
                 android:layout_height="340dp"
-                android:background="@android:color/white"
+                android:background="@color/card_bg"
                 android:divider="#E2E8F0"
                 android:dividerHeight="1dp"
                 android:nestedScrollingEnabled="true" />

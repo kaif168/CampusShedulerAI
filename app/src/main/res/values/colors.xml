@@ -10,7 +10,7 @@
     <color name="light_blue_200">#90CAF9</color>
     <color name="background_blue_light">#F4F8FC</color>
 
-    <!-- Legacy / Compatibility Mappings redirected to Professional Blue -->
+    <!-- Legacy / Semantic Surface & Typography Tokens (Light Mode) -->
     <color name="purple_200">#90CAF9</color>
     <color name="purple_500">#1E88E5</color>
     <color name="purple_700">#1565C0</color>
@@ -29,4 +29,10 @@
     <color name="gray_800">#424242</color>
     <color name="card_bg">#FFFFFF</color>
     <color name="card_stroke">#E0E0E0</color>
+    <color name="surface_page">#FFFFFF</color>
+    <color name="surface_input">#FAFAFC</color>
+    <color name="stroke_input">#E2DDF5</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#455A64</color>
+    <color name="text_muted">#607D8B</color>
 </resources>

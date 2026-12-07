@@ -17,6 +17,7 @@
     </queries>
 
     <application
+        android:name=".CampusSchedulerApplication"
         android:allowBackup="true"
         android:icon="@mipmap/app_icon"
         android:label="CampusSchedulerAI"
@@ -361,6 +362,9 @@
             android:exported="false" />
         <activity
             android:name=".activities.FeedbackSupportActivity"
+            android:exported="false" />
+        <activity
+            android:name=".activities.AdminRegistrationRequestsActivity"
             android:exported="false" />
 
         <provider

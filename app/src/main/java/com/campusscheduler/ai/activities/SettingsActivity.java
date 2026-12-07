@@ -29,6 +29,9 @@ public class SettingsActivity extends AppCompatActivity {
     private TextView tvSettingsCollegeDepartment;
     private TextView tvSettingsCollegeContact;
     private TextView tvSettingsPlatformAccess;
+    private TextView tvSettingsThemeStatus;
+    private android.widget.RadioGroup rgThemeOptions;
+    private android.widget.RadioButton rbThemeLight, rbThemeDark, rbThemeSystem;
     private Button btnResetPassword;
 
     private User currentUser;
@@ -74,7 +77,14 @@ public class SettingsActivity extends AppCompatActivity {
         tvSettingsCollegeDepartment = findViewById(R.id.tvSettingsCollegeDepartment);
         tvSettingsCollegeContact = findViewById(R.id.tvSettingsCollegeContact);
         tvSettingsPlatformAccess = findViewById(R.id.tvSettingsPlatformAccess);
+        tvSettingsThemeStatus = findViewById(R.id.tvSettingsThemeStatus);
+        rgThemeOptions = findViewById(R.id.rgThemeOptions);
+        rbThemeLight = findViewById(R.id.rbThemeLight);
+        rbThemeDark = findViewById(R.id.rbThemeDark);
+        rbThemeSystem = findViewById(R.id.rbThemeSystem);
         btnResetPassword = findViewById(R.id.btnResetPassword);
+
+        setupThemeSelector();
 
         // ------------------------------------------------------------
         // BACK
@@ -168,6 +178,36 @@ public class SettingsActivity extends AppCompatActivity {
 
         if (btnResetPassword != null) {
             btnResetPassword.setOnClickListener(v -> showPasswordOptionsDialog());
+        }
+    }
+
+    private void setupThemeSelector() {
+        String currentMode = com.campusscheduler.ai.utils.ThemeHelper.getSavedThemeMode(this);
+        if (tvSettingsThemeStatus != null) {
+            tvSettingsThemeStatus.setText("Active Theme: "
+                    + com.campusscheduler.ai.utils.ThemeHelper.getDisplayLabel(this, currentMode));
+        }
+        if (rbThemeLight != null && com.campusscheduler.ai.utils.ThemeHelper.MODE_LIGHT.equals(currentMode)) {
+            rbThemeLight.setChecked(true);
+        } else if (rbThemeDark != null && com.campusscheduler.ai.utils.ThemeHelper.MODE_DARK.equals(currentMode)) {
+            rbThemeDark.setChecked(true);
+        } else if (rbThemeSystem != null) {
+            rbThemeSystem.setChecked(true);
+        }
+
+        if (rgThemeOptions != null) {
+            rgThemeOptions.setOnCheckedChangeListener((group, checkedId) -> {
+                String chosen = com.campusscheduler.ai.utils.ThemeHelper.MODE_SYSTEM;
+                if (checkedId == R.id.rbThemeLight) {
+                    chosen = com.campusscheduler.ai.utils.ThemeHelper.MODE_LIGHT;
+                } else if (checkedId == R.id.rbThemeDark) {
+                    chosen = com.campusscheduler.ai.utils.ThemeHelper.MODE_DARK;
+                }
+                if (!chosen.equals(com.campusscheduler.ai.utils.ThemeHelper.getSavedThemeMode(this))) {
+                    com.campusscheduler.ai.utils.ThemeHelper.setThemeAndSync(this, chosen, currentUser);
+                    recreate();
+                }
+            });
         }
     }
 

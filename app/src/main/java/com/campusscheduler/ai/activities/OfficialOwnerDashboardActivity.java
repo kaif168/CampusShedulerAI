@@ -509,6 +509,8 @@ public class OfficialOwnerDashboardActivity extends AppCompatActivity
                     )
             );
 
+        } else if (itemId == R.id.nav_theme_mode) {
+            com.campusscheduler.ai.utils.ThemeHelper.showThemePickerDialog(this, currentUser, this::recreate);
         } else if (itemId == R.id.nav_settings) {
 
             startActivity(

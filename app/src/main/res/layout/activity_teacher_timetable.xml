@@ -63,7 +63,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="My Assigned Sessions &amp; Slots"
-                android:textColor="#212121"
+                android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -73,7 +73,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="Filterable by day of week. Real-time synchronised with master timetable."
-                android:textColor="#757575"
+                android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
             <!-- Download Action Buttons -->

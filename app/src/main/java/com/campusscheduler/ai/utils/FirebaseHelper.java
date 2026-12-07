@@ -183,4 +183,8 @@ public class FirebaseHelper {
     public static CollectionReference getFeedbackResponsesRef() {
         return getFirestore().collection("feedbackResponses");
     }
+
+    public static CollectionReference getUserRegistrationRequestsRef() {
+        return getFirestore().collection("user_registration_requests");
+    }
 }

@@ -21,7 +21,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="CSE_Internet of Things [CSE_BCS701]"
-            android:textColor="#1F1F1F"
+            android:textColor="@color/text_primary"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -38,7 +38,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="CSE_7B_Internet of Things_26_27"
-                android:textColor="#757575"
+                android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
             <TextView

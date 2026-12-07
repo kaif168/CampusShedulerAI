@@ -308,6 +308,9 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
             usrUpd.put("active", true);
             usrUpd.put("deleted", false);
             usrUpd.put("accountStatus", "ACTIVE");
+            usrUpd.put("approvalStatus", "approved");
+            usrUpd.put("approvedByUid", verifierUid);
+            usrUpd.put("approvedAt", now);
             usrUpd.put("subscriptionStatus", "ACTIVE");
             batch.set(FirebaseHelper.getUsersRef().document(adminUid), usrUpd, SetOptions.merge());
         }
@@ -375,6 +378,9 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
         long now = System.currentTimeMillis();
         String paymentId = doc.getId();
         String regId = doc.getString("registrationId");
+        String collegeId = doc.getString("collegeId");
+        String collegeName = doc.getString("collegeName");
+        String adminUid = doc.getString("adminUid");
         Map<String, Object> upd = new HashMap<>();
         upd.put("paymentStatus", targetStatus);
         upd.put("subscriptionStatus", targetStatus);
@@ -385,6 +391,38 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
         batch.set(FirebaseHelper.getCollegePaymentsRef().document(paymentId), upd, SetOptions.merge());
         if (regId != null && !regId.isEmpty()) {
             batch.set(FirebaseHelper.getCollegeRegistrationsRef().document(regId), upd, SetOptions.merge());
+        }
+        if (collegeId != null && !collegeId.isEmpty()) {
+            Map<String, Object> colUpd = new HashMap<>();
+            colUpd.put("active", false);
+            colUpd.put("subscriptionStatus", targetStatus);
+            batch.set(FirebaseHelper.getCollegesRef().document(collegeId), colUpd, SetOptions.merge());
+        }
+        if (adminUid != null && !adminUid.isEmpty()) {
+            Map<String, Object> usrUpd = new HashMap<>();
+            usrUpd.put("active", false);
+            usrUpd.put("accountStatus", "REJECTED");
+            usrUpd.put("approvalStatus", "rejected");
+            usrUpd.put("rejectionReason", reason);
+            usrUpd.put("subscriptionStatus", targetStatus);
+            batch.set(FirebaseHelper.getUsersRef().document(adminUid), usrUpd, SetOptions.merge());
+        }
+        if (collegeId != null && !collegeId.isEmpty()) {
+            String notifId = "NOTIF_REJ_COL_" + now;
+            Map<String, Object> notif = new HashMap<>();
+            notif.put("id", notifId);
+            notif.put("title", "College Registration Rejected: " + (collegeName != null ? collegeName : collegeId));
+            notif.put("message", "Your college registration & payment verification was rejected. Reason: " + reason);
+            notif.put("type", "IMPORTANT");
+            notif.put("category", "IMPORTANT");
+            notif.put("collegeId", collegeId);
+            notif.put("recipientRole", "COLLEGE_ADMIN");
+            notif.put("targetUserUid", adminUid);
+            notif.put("senderRole", "OFFICIAL_OWNER");
+            notif.put("senderName", "CampusSchedulerAI Verification");
+            notif.put("timestamp", String.valueOf(now));
+            notif.put("createdAt", now);
+            batch.set(FirebaseHelper.getNotificationsRef().document(notifId), notif);
         }
         batch.commit().addOnSuccessListener(unused -> {
             PlatformSyncHelper.writeAuditLog(

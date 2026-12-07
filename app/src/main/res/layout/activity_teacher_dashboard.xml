@@ -10,7 +10,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#F4F6F9"
+        android:background="@color/purple_bg"
         android:orientation="vertical">
 
         <!-- Top Blue App Bar -->
@@ -181,7 +181,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:text="Dr. Pushpa Mohan"
-                                android:textColor="#0D47A1"
+                                android:textColor="@color/purple_dark"
                                 android:textSize="22sp"
                                 android:textStyle="bold" />
 
@@ -191,7 +191,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="Assistant Professor  |  Department of CSE"
-                                android:textColor="#424242"
+                                android:textColor="@color/text_secondary"
                                 android:textSize="13sp" />
 
                             <TextView
@@ -210,7 +210,7 @@
                             android:layout_height="wrap_content"
                             android:layout_alignParentEnd="true"
                             android:layout_centerVertical="true"
-                            app:cardBackgroundColor="#FFFFFF"
+                            app:cardBackgroundColor="@color/card_bg"
                             app:cardCornerRadius="20dp"
                             app:cardElevation="1dp">
 
@@ -294,7 +294,7 @@
                         android:layout_height="wrap_content"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -322,7 +322,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
                                     android:text="Today's Classes"
-                                    android:textColor="#424242"
+                                    android:textColor="@color/text_secondary"
                                     android:textSize="13sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
@@ -354,7 +354,7 @@
                         android:layout_height="wrap_content"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -382,7 +382,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
                                     android:text="This Week"
-                                    android:textColor="#424242"
+                                    android:textColor="@color/text_secondary"
                                     android:textSize="13sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
@@ -414,7 +414,7 @@
                         android:layout_height="wrap_content"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -442,7 +442,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
                                     android:text="My Students"
-                                    android:textColor="#424242"
+                                    android:textColor="@color/text_secondary"
                                     android:textSize="13sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
@@ -474,7 +474,7 @@
                         android:layout_height="wrap_content"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -502,7 +502,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
                                     android:text="Attendance"
-                                    android:textColor="#424242"
+                                    android:textColor="@color/text_secondary"
                                     android:textSize="13sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
@@ -534,7 +534,7 @@
                         android:layout_height="wrap_content"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -562,7 +562,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
                                     android:text="Pending Assignments"
-                                    android:textColor="#424242"
+                                    android:textColor="@color/text_secondary"
                                     android:textSize="12sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
@@ -594,7 +594,7 @@
                         android:layout_height="wrap_content"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -622,7 +622,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
                                     android:text="Upcoming Class"
-                                    android:textColor="#424242"
+                                    android:textColor="@color/text_secondary"
                                     android:textSize="12sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
@@ -675,7 +675,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:text="Today's Schedule"
-                            android:textColor="#212121"
+                            android:textColor="@color/text_primary"
                             android:textSize="18sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -707,7 +707,7 @@
                         android:gravity="center"
                         android:padding="20dp"
                         android:text="Loading scheduled classes..."
-                        android:textColor="#757575"
+                        android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
 
                 </LinearLayout>
@@ -731,7 +731,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:text="Quick Actions"
-                        android:textColor="#212121"
+                        android:textColor="@color/text_primary"
                         android:textSize="18sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -749,7 +749,7 @@
                         android:layout_height="90dp"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -772,7 +772,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="My Subjects"
-                                android:textColor="#212121"
+                                android:textColor="@color/text_primary"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -785,7 +785,7 @@
                         android:layout_height="90dp"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -808,7 +808,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="My Students"
-                                android:textColor="#212121"
+                                android:textColor="@color/text_primary"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -821,7 +821,7 @@
                         android:layout_height="90dp"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -844,7 +844,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="Take Attendance"
-                                android:textColor="#212121"
+                                android:textColor="@color/text_primary"
                                 android:textSize="11sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -857,7 +857,7 @@
                         android:layout_height="90dp"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -880,7 +880,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="Assignments"
-                                android:textColor="#212121"
+                                android:textColor="@color/text_primary"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -893,7 +893,7 @@
                         android:layout_height="90dp"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -916,7 +916,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="Resources"
-                                android:textColor="#212121"
+                                android:textColor="@color/text_primary"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -929,7 +929,7 @@
                         android:layout_height="90dp"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -952,7 +952,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="Quizzes"
-                                android:textColor="#212121"
+                                android:textColor="@color/text_primary"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -965,7 +965,7 @@
                         android:layout_height="90dp"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -988,7 +988,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="Gradebook"
-                                android:textColor="#212121"
+                                android:textColor="@color/text_primary"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -1001,7 +1001,7 @@
                         android:layout_height="90dp"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -1024,7 +1024,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="Timetable"
-                                android:textColor="#212121"
+                                android:textColor="@color/text_primary"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -1037,7 +1037,7 @@
                         android:layout_height="90dp"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -1060,7 +1060,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="Calendar"
-                                android:textColor="#212121"
+                                android:textColor="@color/text_primary"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -1073,7 +1073,7 @@
                         android:layout_height="90dp"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -1096,7 +1096,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="Leave Request"
-                                android:textColor="#212121"
+                                android:textColor="@color/text_primary"
                                 android:textSize="11sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -1109,7 +1109,7 @@
                         android:layout_height="90dp"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -1132,7 +1132,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="Notifications"
-                                android:textColor="#212121"
+                                android:textColor="@color/text_primary"
                                 android:textSize="11sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -1145,7 +1145,7 @@
                         android:layout_height="90dp"
                         android:layout_columnWeight="1"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -1168,7 +1168,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:text="AI Assistant"
-                                android:textColor="#212121"
+                                android:textColor="@color/text_primary"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -1189,7 +1189,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -1217,7 +1217,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
                                     android:text="Upcoming Events"
-                                    android:textColor="#212121"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="16sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
@@ -1228,7 +1228,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
                                 android:text="No upcoming department events scheduled for today."
-                                android:textColor="#757575"
+                                android:textColor="@color/text_secondary"
                                 android:textSize="13sp" />
                         </LinearLayout>
                     </androidx.cardview.widget.CardView>
@@ -1239,7 +1239,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -1267,7 +1267,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
                                     android:text="Recent Activity &amp; Announcements"
-                                    android:textColor="#212121"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="16sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
@@ -1278,7 +1278,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
                                 android:text="No recent activity or announcements."
-                                android:textColor="#757575"
+                                android:textColor="@color/text_secondary"
                                 android:textSize="13sp" />
                         </LinearLayout>
                     </androidx.cardview.widget.CardView>
@@ -1289,7 +1289,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="#FFFFFF"
+                        app:cardBackgroundColor="@color/card_bg"
                         app:cardCornerRadius="12dp"
                         app:cardElevation="2dp"
                         app:cardUseCompatPadding="true">
@@ -1317,7 +1317,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
                                     android:text="Pending Academic Work"
-                                    android:textColor="#212121"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="16sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
@@ -1328,7 +1328,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
                                 android:text="No pending academic work."
-                                android:textColor="#757575"
+                                android:textColor="@color/text_secondary"
                                 android:textSize="13sp" />
                         </LinearLayout>
                     </androidx.cardview.widget.CardView>
@@ -1348,6 +1348,8 @@
         android:layout_gravity="start"
         android:fitsSystemWindows="true"
         app:headerLayout="@layout/nav_header_teacher"
+        app:itemTextColor="@color/text_primary"
+        app:itemIconTint="@color/purple_700"
         app:menu="@menu/menu_teacher_drawer" />
 
 </androidx.drawerlayout.widget.DrawerLayout>

@@ -27,7 +27,7 @@
                 android:layout_toStartOf="@id/tvAttendanceBadge"
                 android:paddingEnd="8dp"
                 android:text="CSE_Internet of Things"
-                android:textColor="#1F1F1F"
+                android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 

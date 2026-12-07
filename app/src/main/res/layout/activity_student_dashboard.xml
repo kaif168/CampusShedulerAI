@@ -492,6 +492,8 @@
         android:layout_gravity="start"
         android:fitsSystemWindows="true"
         app:headerLayout="@layout/nav_header_student"
+        app:itemTextColor="@color/text_primary"
+        app:itemIconTint="@color/purple_700"
         app:menu="@menu/menu_student_drawer" />
 
 </androidx.drawerlayout.widget.DrawerLayout>

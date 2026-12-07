@@ -5,7 +5,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F4F8FC"
+    android:background="@color/purple_bg"
     android:fillViewport="true">
 
     <LinearLayout
@@ -121,7 +121,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                app:cardBackgroundColor="@android:color/white"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="3dp"
                 app:cardUseCompatPadding="true">
@@ -169,7 +169,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                app:cardBackgroundColor="@android:color/white"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="3dp"
                 app:cardUseCompatPadding="true">
@@ -201,7 +201,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="Firebase Authentication"
-                            android:textColor="#455A64"
+                            android:textColor="@color/text_secondary"
                             android:textSize="13sp" />
 
                         <TextView
@@ -228,7 +228,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="Cloud Firestore"
-                            android:textColor="#455A64"
+                            android:textColor="@color/text_secondary"
                             android:textSize="13sp" />
 
                         <TextView
@@ -254,7 +254,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                app:cardBackgroundColor="@android:color/white"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="3dp"
                 app:cardUseCompatPadding="true">
@@ -286,7 +286,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="Colleges"
-                            android:textColor="#455A64"
+                            android:textColor="@color/text_secondary"
                             android:textSize="13sp" />
 
                         <TextView
@@ -313,7 +313,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="Users"
-                            android:textColor="#455A64"
+                            android:textColor="@color/text_secondary"
                             android:textSize="13sp" />
 
                         <TextView
@@ -340,7 +340,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="Platform Updates"
-                            android:textColor="#455A64"
+                            android:textColor="@color/text_secondary"
                             android:textSize="13sp" />
 
                         <TextView
@@ -367,7 +367,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="Timetables"
-                            android:textColor="#455A64"
+                            android:textColor="@color/text_secondary"
                             android:textSize="13sp" />
 
                         <TextView
@@ -393,7 +393,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                app:cardBackgroundColor="@android:color/white"
+                app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="3dp"
                 app:cardUseCompatPadding="true">
@@ -423,7 +423,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="Firestore Security Rules"
-                            android:textColor="#455A64"
+                            android:textColor="@color/text_secondary"
                             android:textSize="13sp" />
 
                         <TextView
@@ -474,7 +474,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Overall Platform Status"
-                        android:textColor="#0D47A1"
+                        android:textColor="@color/purple_dark"
                         android:textSize="16sp"
                         android:textStyle="bold" />
 

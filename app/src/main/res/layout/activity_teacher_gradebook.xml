@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F4F8FC">
+    android:background="@color/purple_bg">
 
     <!-- Top Blue Header -->
     <RelativeLayout
@@ -86,7 +86,7 @@
         android:layout_marginTop="8dp"
         android:layout_marginEnd="10dp"
         android:layout_marginBottom="4dp"
-        app:cardBackgroundColor="#FFFFFF"
+        app:cardBackgroundColor="@color/card_bg"
         app:cardCornerRadius="10dp"
         app:cardElevation="1dp">
 
@@ -108,7 +108,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="0"
-                    android:textColor="#0D47A1"
+                    android:textColor="@color/purple_dark"
                     android:textSize="18sp"
                     android:textStyle="bold" />
 
@@ -116,7 +116,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Enrolled"
-                    android:textColor="#757575"
+                    android:textColor="@color/text_secondary"
                     android:textSize="11sp" />
 
             </LinearLayout>
@@ -141,7 +141,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Submitted"
-                    android:textColor="#757575"
+                    android:textColor="@color/text_secondary"
                     android:textSize="11sp" />
 
             </LinearLayout>
@@ -166,7 +166,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Evaluated"
-                    android:textColor="#757575"
+                    android:textColor="@color/text_secondary"
                     android:textSize="11sp" />
 
             </LinearLayout>
@@ -190,7 +190,7 @@
         android:layout_margin="32dp"
         android:gravity="center"
         android:text="No student grades found for the selected subject."
-        android:textColor="#757575"
+        android:textColor="@color/text_secondary"
         android:textSize="14sp"
         android:visibility="gone" />
 
