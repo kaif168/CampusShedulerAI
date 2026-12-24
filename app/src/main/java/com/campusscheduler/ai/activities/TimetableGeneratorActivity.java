@@ -1964,6 +1964,18 @@ public class TimetableGeneratorActivity extends AppCompatActivity {
             return;
         }
 
+        if (lastGeneratedResult.getUnschedulableConflicts() != null
+                && !lastGeneratedResult.getUnschedulableConflicts().isEmpty()) {
+            UIUtils.showAlert(
+                    this,
+                    "2-Hour Lab Scheduling Conflict",
+                    "Cannot publish while continuous 2-hour lab blocks remain unschedulable:\n\n• "
+                            + String.join("\n• ", lastGeneratedResult.getUnschedulableConflicts())
+                            + "\n\nSelect additional working days or split into B1/B2 batches."
+            );
+            return;
+        }
+
         String collegeId =
                 currentUser.getCollegeId();
 

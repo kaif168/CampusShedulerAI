@@ -145,11 +145,15 @@ public class StudentAcademicsActivity extends AppCompatActivity {
                     int count = 0;
                     if (querySnapshots != null) {
                         for (DocumentSnapshot d : querySnapshots) {
-                            String semStr = d.getString("semester");
-                            if (semStr == null || semStr.isEmpty() ||
-                                    com.campusscheduler.ai.utils.PlatformSyncHelper.extractSemesterNumber(semStr) == selectedSemester) {
-                                count++;
-                            }
+                            try {
+                                Object semRaw = d.get("semester");
+                                int semVal = semRaw != null
+                                        ? com.campusscheduler.ai.utils.PlatformSyncHelper.extractSemesterNumber(semRaw)
+                                        : 0;
+                                if (semVal <= 0 || semVal == selectedSemester) {
+                                    count++;
+                                }
+                            } catch (Exception ignored) {}
                         }
                     }
                     if (count > 0) {
@@ -180,16 +184,18 @@ public class StudentAcademicsActivity extends AppCompatActivity {
 
                     Map<String, int[]> subjectMap = new HashMap<>();
                     for (DocumentSnapshot doc : queryDocumentSnapshots) {
-                        AttendanceRecord rec = doc.toObject(AttendanceRecord.class);
-                        if (rec != null) {
-                            String sub = rec.getSubjectName() != null ? rec.getSubjectName() : "General Subject";
-                            if (!subjectMap.containsKey(sub)) {
-                                subjectMap.put(sub, new int[]{0, 0});
+                        try {
+                            AttendanceRecord rec = doc.toObject(AttendanceRecord.class);
+                            if (rec != null) {
+                                String sub = rec.getSubjectName() != null ? rec.getSubjectName() : "General Subject";
+                                if (!subjectMap.containsKey(sub)) {
+                                    subjectMap.put(sub, new int[]{0, 0});
+                                }
+                                int[] stats = subjectMap.get(sub);
+                                stats[1]++; // Total
+                                if (rec.isPresent()) stats[0]++; // Attended
                             }
-                            int[] stats = subjectMap.get(sub);
-                            stats[1]++; // Total
-                            if (rec.isPresent()) stats[0]++; // Attended
-                        }
+                        } catch (Exception ignored) {}
                     }
 
                     if (subjectMap.isEmpty()) {
@@ -260,15 +266,19 @@ public class StudentAcademicsActivity extends AppCompatActivity {
                     String dept = currentUser.getDepartmentId() != null ? currentUser.getDepartmentId().trim() : "";
                     if (querySnapshots != null && !querySnapshots.isEmpty()) {
                         for (DocumentSnapshot doc : querySnapshots) {
-                            Subject sub = doc.toObject(Subject.class);
-                            if (sub != null && sub.getName() != null) {
-                                boolean deptOk = dept.isEmpty() || sub.getDepartmentId() == null || sub.getDepartmentId().isEmpty()
-                                        || dept.equalsIgnoreCase(sub.getDepartmentId().trim());
-                                boolean semOk = sub.getSemester() <= 0 || sub.getSemester() == selectedSemester;
-                                if (deptOk && semOk) {
-                                    attendanceList.add(new StudentAttendanceAdapter.AttendanceItem(sub.getName(), 0.0, 0, 0));
+                            try {
+                                String subName = com.campusscheduler.ai.utils.PlatformSyncHelper.safeString(doc, "name", "subjectName");
+                                String subDept = com.campusscheduler.ai.utils.PlatformSyncHelper.safeString(doc, "departmentId");
+                                int subSem = com.campusscheduler.ai.utils.PlatformSyncHelper.extractSemesterNumber(doc.get("semester"));
+                                if (subName != null) {
+                                    boolean deptOk = dept.isEmpty() || subDept == null || subDept.isEmpty()
+                                            || dept.equalsIgnoreCase(subDept);
+                                    boolean semOk = subSem <= 0 || subSem == selectedSemester;
+                                    if (deptOk && semOk) {
+                                        attendanceList.add(new StudentAttendanceAdapter.AttendanceItem(subName, 0.0, 0, 0));
+                                    }
                                 }
-                            }
+                            } catch (Exception ignored) {}
                         }
                     }
 

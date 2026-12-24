@@ -133,17 +133,25 @@ public class FeedbackSupportActivity extends AppCompatActivity {
 
         rvFeedbackList.setLayoutManager(new LinearLayoutManager(this));
         adapter = new GenericAdapter<>(feedbackDocs, (doc, holder) -> {
-            String subj = doc.getString("subject");
-            String status = doc.getString("status");
-            String cat = doc.getString("category");
-            String pri = doc.getString("priority");
-            String userName = doc.getString("userName");
-            String userRole = doc.getString("userRole");
-            String desc = doc.getString("description");
-            String resp = doc.getString("adminResponse");
-            Long created = doc.getLong("createdAt");
+            String subj = PlatformSyncHelper.safeString(doc, "subject", "title", "topic");
+            String status = PlatformSyncHelper.safeString(doc, "status");
+            if (status == null) status = "SUBMITTED";
+            String cat = PlatformSyncHelper.safeString(doc, "category", "feedbackCategory");
+            String pri = PlatformSyncHelper.safeString(doc, "priority");
+            String userName = PlatformSyncHelper.safeString(doc, "userName", "senderName", "name");
+            String userRole = PlatformSyncHelper.safeString(doc, "userRole", "role");
+            String desc = PlatformSyncHelper.safeString(doc, "description", "message", "details", "body");
+            String resp = PlatformSyncHelper.safeString(doc, "adminResponse", "response", "responseText");
+            long created = PlatformSyncHelper.safeLong(doc, "createdAt", "timestamp");
 
-            holder.setText(R.id.tvTitle, (subj != null ? subj : "Feedback") + "  [" + (status != null ? status : "SUBMITTED") + "]");
+            boolean isRead = false;
+            Object readObj = doc.get("readByUids");
+            if (readObj instanceof List<?> && currentUser != null && currentUser.getUid() != null) {
+                isRead = ((List<?>) readObj).contains(currentUser.getUid());
+            }
+            String readTag = manageMode ? (isRead ? "[Read] " : "[UNREAD] ") : "";
+
+            holder.setText(R.id.tvTitle, readTag + (subj != null ? subj : "Feedback") + "  [" + status.toUpperCase(Locale.ROOT) + "]");
             StringBuilder sub = new StringBuilder();
             sub.append(userName != null ? userName : "User").append(" (").append(userRole != null ? userRole : "").append(")");
             sub.append(" • ").append(cat != null ? cat : "OTHER").append(" • Priority: ").append(pri != null ? pri : "MEDIUM");
@@ -151,7 +159,7 @@ public class FeedbackSupportActivity extends AppCompatActivity {
             if (resp != null && !resp.isEmpty()) {
                 sub.append("\nResponse: ").append(resp);
             }
-            sub.append("\nSubmitted: ").append(PlatformSyncHelper.formatTimestamp(created != null ? created : 0L));
+            sub.append("\nSubmitted: ").append(PlatformSyncHelper.formatTimestamp(created));
             holder.setText(R.id.tvSubtitle, sub.toString());
 
             holder.itemView.setOnClickListener(v -> {
@@ -189,8 +197,8 @@ public class FeedbackSupportActivity extends AppCompatActivity {
                 }
             }
             Collections.sort(feedbackDocs, (a, b) -> {
-                long tA = a.getLong("createdAt") != null ? a.getLong("createdAt") : 0L;
-                long tB = b.getLong("createdAt") != null ? b.getLong("createdAt") : 0L;
+                long tA = PlatformSyncHelper.safeLong(a, "createdAt", "timestamp");
+                long tB = PlatformSyncHelper.safeLong(b, "createdAt", "timestamp");
                 return Long.compare(tB, tA);
             });
             adapter.notifyDataSetChanged();
@@ -264,18 +272,20 @@ public class FeedbackSupportActivity extends AppCompatActivity {
     }
 
     private void showTicketDetailsDialog(DocumentSnapshot doc) {
+        String subj = PlatformSyncHelper.safeString(doc, "subject", "title", "topic");
+        String desc = PlatformSyncHelper.safeString(doc, "description", "message", "details", "body");
         StringBuilder sb = new StringBuilder();
         sb.append("ID: ").append(doc.getId()).append("\n");
-        sb.append("Category: ").append(doc.getString("category")).append("\n");
-        sb.append("Priority: ").append(doc.getString("priority")).append("\n");
-        sb.append("Status: ").append(doc.getString("status")).append("\n");
-        sb.append("Description:\n").append(doc.getString("description")).append("\n\n");
-        String resp = doc.getString("adminResponse");
+        sb.append("Category: ").append(PlatformSyncHelper.safeString(doc, "category")).append("\n");
+        sb.append("Priority: ").append(PlatformSyncHelper.safeString(doc, "priority")).append("\n");
+        sb.append("Status: ").append(PlatformSyncHelper.safeString(doc, "status")).append("\n");
+        sb.append("Description:\n").append(desc != null ? desc : "").append("\n\n");
+        String resp = PlatformSyncHelper.safeString(doc, "adminResponse", "response");
         if (resp != null && !resp.isEmpty()) {
             sb.append("Official Response:\n").append(resp);
         }
         new AlertDialog.Builder(this)
-                .setTitle(doc.getString("subject"))
+                .setTitle(subj != null ? subj : "Feedback Details")
                 .setMessage(sb.toString())
                 .setPositiveButton("Close", null)
                 .show();
@@ -286,11 +296,17 @@ public class FeedbackSupportActivity extends AppCompatActivity {
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(42, 20, 42, 16);
 
+        String subj = PlatformSyncHelper.safeString(doc, "subject", "title", "topic");
+        String desc = PlatformSyncHelper.safeString(doc, "description", "message", "details", "body");
+        String uName = PlatformSyncHelper.safeString(doc, "userName", "senderName", "name");
+        String uRole = PlatformSyncHelper.safeString(doc, "userRole", "role");
+        String uEmail = PlatformSyncHelper.safeString(doc, "userEmail", "email");
+
         TextView tvDetails = new TextView(this);
-        tvDetails.setText("From: " + doc.getString("userName") + " (" + doc.getString("userRole") + ")\n" +
-                "Email: " + doc.getString("userEmail") + "\n" +
-                "Category: " + doc.getString("category") + " • Priority: " + doc.getString("priority") + "\n\n" +
-                doc.getString("description"));
+        tvDetails.setText("From: " + (uName != null ? uName : "User") + " (" + (uRole != null ? uRole : "USER") + ")\n" +
+                (uEmail != null ? "Email: " + uEmail + "\n" : "") +
+                "Category: " + PlatformSyncHelper.safeString(doc, "category") + " • Priority: " + PlatformSyncHelper.safeString(doc, "priority") + "\n\n" +
+                (desc != null ? desc : "No detailed message text provided."));
         layout.addView(tvDetails);
 
         String imgData = doc.getString("attachmentDataUrl");
@@ -321,11 +337,12 @@ public class FeedbackSupportActivity extends AppCompatActivity {
 
         EditText etResp = new EditText(this);
         etResp.setHint("Add response or rejection reason...");
-        if (doc.getString("adminResponse") != null) etResp.setText(doc.getString("adminResponse"));
+        String existingResp = PlatformSyncHelper.safeString(doc, "adminResponse", "response");
+        if (existingResp != null) etResp.setText(existingResp);
         layout.addView(etResp);
 
-        new AlertDialog.Builder(this)
-                .setTitle(doc.getString("subject"))
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(subj != null ? subj : "Feedback Ticket")
                 .setView(layout)
                 .setPositiveButton("Update & Notify User", (d, w) -> {
                     String newSt = MANAGE_STATUSES[spStatus.getSelectedItemPosition()];
@@ -341,6 +358,9 @@ public class FeedbackSupportActivity extends AppCompatActivity {
                     upd.put("rejectionReason", "REJECTED".equals(newSt) ? resp : "");
                     upd.put("reviewedByUid", currentUser != null ? currentUser.getUid() : "");
                     upd.put("reviewedByName", currentUser != null ? currentUser.getName() : "Admin");
+                    if (currentUser != null && currentUser.getUid() != null) {
+                        upd.put("readByUids", com.google.firebase.firestore.FieldValue.arrayUnion(currentUser.getUid()));
+                    }
                     upd.put("updatedAt", now);
 
                     FirebaseHelper.getFeedbackRequestsRef().document(doc.getId()).set(upd, SetOptions.merge())
@@ -364,23 +384,114 @@ public class FeedbackSupportActivity extends AppCompatActivity {
                                 Map<String, Object> notif = new HashMap<>();
                                 notif.put("id", nId);
                                 notif.put("collegeId", doc.getString("collegeId"));
-                                notif.put("title", "Feedback Update: " + doc.getString("subject"));
+                                notif.put("title", "Feedback Update: " + (subj != null ? subj : "Support Ticket"));
                                 notif.put("message", "Status changed to " + newSt + (resp.isEmpty() ? "" : ". Response: " + resp));
                                 notif.put("type", "IMPORTANT");
                                 notif.put("category", "IMPORTANT");
-                                notif.put("targetUserUid", doc.getString("userUid"));
-                                String uEmail = doc.getString("userEmail");
+                                String targetUid = PlatformSyncHelper.safeString(doc, "userUid", "senderUid", "uid");
+                                if (targetUid != null) notif.put("targetUserUid", targetUid);
                                 if (uEmail != null && !uEmail.isEmpty()) {
-                                    notif.put("customUserEmails", Collections.singletonList(uEmail));
+                                    notif.put("customUserEmails", Collections.singletonList(uEmail.toLowerCase(Locale.ROOT)));
                                 }
-                                notif.put("recipientRole", doc.getString("userRole"));
+                                notif.put("recipientRole", uRole != null ? uRole : "TEACHER");
                                 notif.put("timestamp", String.valueOf(now));
                                 notif.put("createdAt", now);
                                 FirebaseHelper.getNotificationsRef().document(nId).set(notif);
 
                                 Toast.makeText(this, "Feedback updated to " + newSt, Toast.LENGTH_SHORT).show();
                                 loadFeedback();
-                            });
+                            })
+                            .addOnFailureListener(e ->
+                                    Toast.makeText(this, "Update failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                })
+                .setNeutralButton("Mark Read Only", (d, w) -> {
+                    if (currentUser == null || currentUser.getUid() == null) return;
+                    Map<String, Object> readUpd = new HashMap<>();
+                    readUpd.put("readByUids", com.google.firebase.firestore.FieldValue.arrayUnion(currentUser.getUid()));
+                    FirebaseHelper.getFeedbackRequestsRef().document(doc.getId()).set(readUpd, SetOptions.merge())
+                            .addOnSuccessListener(unused -> {
+                                Toast.makeText(this, "Marked as read (workflow status unchanged).", Toast.LENGTH_SHORT).show();
+                                loadFeedback();
+                            })
+                            .addOnFailureListener(e ->
+                                    Toast.makeText(this, "Failed to mark read: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                });
+
+        if (!isOwner) {
+            builder.setNegativeButton("Escalate to Owner", (d, w) -> showEscalateSummaryDialog(doc, subj, desc));
+        } else {
+            builder.setNegativeButton("Close", null);
+        }
+        builder.show();
+    }
+
+    private void showEscalateSummaryDialog(DocumentSnapshot originalDoc, String origSubj, String origDesc) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(42, 20, 42, 16);
+
+        EditText etTitle = new EditText(this);
+        etTitle.setHint("Escalation summary title");
+        etTitle.setText("[Escalated] " + (origSubj != null ? origSubj : "Feedback Summary"));
+        box.addView(etTitle);
+
+        EditText etSummary = new EditText(this);
+        etSummary.setHint("Sanitized summary (without private contact PII)");
+        etSummary.setText(origDesc != null ? origDesc : "");
+        box.addView(etSummary);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Escalate Summary to Official Owner")
+                .setView(box)
+                .setPositiveButton("Submit Escalation", (d, w) -> {
+                    String sTitle = etTitle.getText().toString().trim();
+                    String sDesc = etSummary.getText().toString().trim();
+                    if (sTitle.isEmpty() || sDesc.isEmpty()) {
+                        Toast.makeText(this, "Title and summary are required.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    long now = System.currentTimeMillis();
+                    String escId = "FB_ESC_" + now;
+                    String collegeId = currentUser != null && currentUser.getCollegeId() != null ? currentUser.getCollegeId() : "";
+                    Map<String, Object> esc = new HashMap<>();
+                    esc.put("id", escId);
+                    esc.put("userUid", currentUser != null ? currentUser.getUid() : "");
+                    esc.put("userName", currentUser != null ? currentUser.getName() : "College Admin");
+                    esc.put("userEmail", currentUser != null && currentUser.getEmail() != null ? currentUser.getEmail().trim().toLowerCase(Locale.ROOT) : "");
+                    esc.put("userRole", "COLLEGE_ADMIN");
+                    esc.put("collegeId", collegeId);
+                    esc.put("collegeName", currentUser != null ? currentUser.getCollegeName() : collegeId);
+                    esc.put("approverTarget", "OFFICIAL_OWNER");
+                    esc.put("category", PlatformSyncHelper.safeString(originalDoc, "category"));
+                    esc.put("subject", sTitle);
+                    esc.put("description", sDesc);
+                    esc.put("priority", PlatformSyncHelper.safeString(originalDoc, "priority"));
+                    esc.put("status", "SUBMITTED");
+                    esc.put("escalatedFromFeedbackId", originalDoc.getId());
+                    esc.put("escalatedByUid", currentUser != null ? currentUser.getUid() : "");
+                    esc.put("escalatedAt", now);
+                    esc.put("createdAt", now);
+                    esc.put("updatedAt", now);
+
+                    FirebaseHelper.getFeedbackRequestsRef().document(escId).set(esc)
+                            .addOnSuccessListener(unused -> {
+                                String nId = "NOTIF_FB_ESC_" + now;
+                                Map<String, Object> n = new HashMap<>();
+                                n.put("id", nId);
+                                n.put("collegeId", "ALL");
+                                n.put("title", "Admin Escalated Feedback: " + sTitle);
+                                n.put("message", (currentUser != null ? currentUser.getName() : "Admin") + " escalated ticket " + originalDoc.getId());
+                                n.put("type", "IMPORTANT");
+                                n.put("category", "IMPORTANT");
+                                n.put("recipientRole", "OFFICIAL_OWNER");
+                                n.put("targetRoles", Collections.singletonList("OFFICIAL_OWNER"));
+                                n.put("timestamp", String.valueOf(now));
+                                n.put("createdAt", now);
+                                FirebaseHelper.getNotificationsRef().document(nId).set(n);
+                                Toast.makeText(this, "Escalated summary to Official Owner (" + escId + ")", Toast.LENGTH_LONG).show();
+                            })
+                            .addOnFailureListener(e ->
+                                    Toast.makeText(this, "Escalation failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
                 })
                 .setNegativeButton("Cancel", null)
                 .show();

@@ -425,6 +425,11 @@ public class ProfileChangeRequestActivity extends AppCompatActivity {
     }
 
     private void applyApprovedChange(ProfileChangeRequest request) {
+        String uid = request.getUserUid();
+        if (currentUser != null && currentUser.getUid() != null && currentUser.getUid().equals(uid)) {
+            Toast.makeText(this, "Security Policy: Users cannot approve their own profile change request.", Toast.LENGTH_LONG).show();
+            return;
+        }
         String reqRole = PlatformSyncHelper.normalizeRole(request.getUserRole());
         if ("COLLEGE_ADMIN".equals(reqRole) && !isOwner) {
             Toast.makeText(this, "Only the Official Owner can approve College Admin requests.", Toast.LENGTH_LONG).show();
@@ -434,8 +439,6 @@ public class ProfileChangeRequestActivity extends AppCompatActivity {
             Toast.makeText(this, "Only the requester's College Admin can approve this request.", Toast.LENGTH_LONG).show();
             return;
         }
-
-        String uid = request.getUserUid();
         String newVal = request.getRequestedValue();
         String fKey = request.getFieldKey() != null ? request.getFieldKey().toUpperCase(Locale.ROOT) : "";
         String fName = request.getFieldName() != null ? request.getFieldName().toLowerCase(Locale.ROOT) : "";

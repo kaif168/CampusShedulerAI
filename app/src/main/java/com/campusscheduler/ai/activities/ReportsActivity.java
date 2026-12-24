@@ -25,6 +25,8 @@ public class ReportsActivity extends AppCompatActivity {
     private int assignmentCount = 0;
     private int timetableCount = 0;
     private int attendanceCount = 0;
+    private int sessionCount = 0;
+    private String lastRefreshedTime = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,10 +39,19 @@ public class ReportsActivity extends AppCompatActivity {
         tvReportSummary = findViewById(R.id.tvReportSummary);
         btnExportPdfReport = findViewById(R.id.btnExportPdfReport);
 
-        btnExportPdfReport.setOnClickListener(v -> {
-            Toast.makeText(this, "Academic Audit Report exported as PDF!", Toast.LENGTH_LONG).show();
-        });
+        if (btnExportPdfReport != null) {
+            btnExportPdfReport.setOnClickListener(v -> {
+                Toast.makeText(this, "Refreshing latest Firestore metrics & preparing summary...", Toast.LENGTH_SHORT).show();
+                loadLiveReportMetrics();
+            });
+        }
 
+        loadLiveReportMetrics();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
         loadLiveReportMetrics();
     }
 
@@ -90,6 +101,14 @@ public class ReportsActivity extends AppCompatActivity {
         // Attendance records
         FirebaseHelper.getAttendanceRef().whereEqualTo("collegeId", collegeId).get().addOnSuccessListener(snaps -> {
             attendanceCount = snaps != null ? snaps.size() : 0;
+            lastRefreshedTime = com.campusscheduler.ai.utils.PlatformSyncHelper.formatTimestamp(System.currentTimeMillis());
+            renderReport(collegeId);
+        }).addOnFailureListener(e -> renderReport(collegeId));
+
+        // Class sessions
+        FirebaseHelper.getClassSessionsRef().whereEqualTo("collegeId", collegeId).get().addOnSuccessListener(snaps -> {
+            sessionCount = snaps != null ? snaps.size() : 0;
+            lastRefreshedTime = com.campusscheduler.ai.utils.PlatformSyncHelper.formatTimestamp(System.currentTimeMillis());
             renderReport(collegeId);
         }).addOnFailureListener(e -> renderReport(collegeId));
     }
@@ -127,7 +146,8 @@ public class ReportsActivity extends AppCompatActivity {
         sb.append("4. SCHEDULING & CURRICULUM:\n");
         sb.append("   • Course-Teacher Mappings: ").append(assignmentCount).append("\n");
         sb.append("   • Generated & Published Timetables: ").append(timetableCount).append("\n");
-        sb.append("   • Hard Constraint Conflicts: 0 (Genetic Engine Verified)\n");
+        sb.append("   • Active Scheduled Sessions: ").append(sessionCount).append("\n");
+        sb.append("   • Last Refreshed: ").append(lastRefreshedTime.isEmpty() ? "Just now" : lastRefreshedTime).append("\n");
 
         tvReportSummary.setText(sb.toString());
     }

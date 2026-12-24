@@ -130,7 +130,7 @@ public class FacultyWorkloadActivity extends AppCompatActivity {
                     FirebaseHelper.getClassSessionsRef().whereEqualTo("collegeId", collegeId).get()
                             .addOnSuccessListener(csSnaps -> {
                                 List<ClassSession> mySessions = new ArrayList<>();
-                                Map<String, Integer> subjectHours = new HashMap<>();
+                                Map<String, java.util.Set<String>> subjectSlotKeys = new HashMap<>();
 
                                 if (csSnaps != null) {
                                     for (DocumentSnapshot doc : csSnaps) {
@@ -138,12 +138,24 @@ public class FacultyWorkloadActivity extends AppCompatActivity {
                                         if (cs != null && isUserSession(cs)) {
                                             mySessions.add(cs);
                                             String sub = cs.getSubjectName() != null ? cs.getSubjectName() : "Core Subject";
-                                            subjectHours.put(sub, subjectHours.getOrDefault(sub, 0) + 1);
+                                            String day = cs.getDayOfWeek() != null ? cs.getDayOfWeek().trim().toLowerCase(Locale.ROOT) : "monday";
+                                            java.util.List<Integer> periods = com.campusscheduler.ai.utils.PlatformSyncHelper.expandSessionPeriodNumbers(cs);
+                                            java.util.Set<String> slotSet = subjectSlotKeys.computeIfAbsent(sub, k -> new java.util.HashSet<>());
+                                            if (periods.isEmpty()) {
+                                                slotSet.add(day + "__" + (cs.getStartTime() != null ? cs.getStartTime() : doc.getId()));
+                                            } else {
+                                                for (int p : periods) slotSet.add(day + "__P" + p);
+                                            }
                                         }
                                     }
                                 }
 
-                                int scheduledCount = mySessions.size();
+                                Map<String, Integer> subjectHours = new HashMap<>();
+                                for (Map.Entry<String, java.util.Set<String>> e : subjectSlotKeys.entrySet()) {
+                                    subjectHours.put(e.getKey(), e.getValue().size());
+                                }
+
+                                int scheduledCount = com.campusscheduler.ai.utils.PlatformSyncHelper.computeFacultyWorkloadHours(mySessions);
                                 int remainingCount = Math.max(0, finalPermittedLimit - scheduledCount);
 
                                 tvMetricPermitted.setText(finalPermittedLimit + "h");

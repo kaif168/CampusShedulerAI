@@ -292,75 +292,180 @@ public class GeneticAlgorithm {
             }
 
             // 1. Allocate Laboratory Sessions as continuous 2-hour blocks
-            // Handle B1/B2 parallel pairings when available
+            // Handle B1/B2 parallel pairings ONLY when teachers & lab rooms don't conflict
             int labDayCursor = i % Math.max(1, dayKeys.size());
+            List<TimeSlot[]> b1SlotList = new ArrayList<>();
+            List<String> b1TeacherList = new ArrayList<>();
+            List<Boolean> b1PairedList = new ArrayList<>();
+            Set<String> usedTeacherSlots = new HashSet<>();
+            Set<String> usedRoomSlots = new HashSet<>();
+            Map<String, Set<Integer>> batchUsedPeriods = new HashMap<>();
+            List<String> unschedulableConflicts = new ArrayList<>();
+
+            for (Gene lg : genes) {
+                if (lg.getTimeSlot() != null && lg.getTimeSlot().getDayOfWeek() != null && lg.getClassSession() != null) {
+                    String ld = lg.getTimeSlot().getDayOfWeek();
+                    int lp = lg.getTimeSlot().getPeriodNumber();
+                    String lb = lg.getClassSession().getBatch() != null ? lg.getClassSession().getBatch().trim().toUpperCase() : "ALL";
+                    if ("ALL".equals(lb)) {
+                        batchUsedPeriods.computeIfAbsent(ld + "@ALL", k -> new HashSet<>()).add(lp);
+                        batchUsedPeriods.computeIfAbsent(ld + "@B1", k -> new HashSet<>()).add(lp);
+                        batchUsedPeriods.computeIfAbsent(ld + "@B2", k -> new HashSet<>()).add(lp);
+                    } else {
+                        batchUsedPeriods.computeIfAbsent(ld + "@" + lb, k -> new HashSet<>()).add(lp);
+                        batchUsedPeriods.computeIfAbsent(ld + "@ALL", k -> new HashSet<>()).add(lp);
+                    }
+                    String tId = lg.getClassSession().getFacultyId() != null ? lg.getClassSession().getFacultyId() : "";
+                    if (!tId.isEmpty()) usedTeacherSlots.add(tId + "@" + ld + "@P" + lp);
+                    if (lg.getClassroom() != null && lg.getClassroom().getId() != null) {
+                        usedRoomSlots.add(lg.getClassroom().getId() + "@" + ld + "@P" + lp);
+                    }
+                }
+            }
+
             for (int labIdx = 0; labIdx < labSessions.size(); labIdx += 2) {
                 ClassSession cs1 = labSessions.get(labIdx);
                 ClassSession cs2 = (labIdx + 1 < labSessions.size()) ? labSessions.get(labIdx + 1) : null;
-
-                String targetDay = dayKeys.get(labDayCursor % dayKeys.size());
-                List<TimeSlot> dSlots = dayToSlots.get(targetDay);
-                Set<Integer> usedP = dayUsedPeriods.computeIfAbsent(targetDay, k -> new HashSet<>());
-
-                // Find a valid 2-period window on targetDay
-                int selectedPairIdx = -1;
-                for (int pairIdx = 0; pairIdx < validLabPairs.length; pairIdx++) {
-                    int pA = validLabPairs[pairIdx][0];
-                    int pB = validLabPairs[pairIdx][1];
-                    // Check if both periods are within day slot limits and not already used
-                    if (dSlots != null && pB <= dSlots.size() && !usedP.contains(pA) && !usedP.contains(pB)) {
-                        selectedPairIdx = pairIdx;
-                        break;
-                    }
-                }
-
-                // If targetDay was full, try another day
-                if (selectedPairIdx == -1) {
-                    for (int dOffset = 1; dOffset < dayKeys.size(); dOffset++) {
-                        String altDay = dayKeys.get((labDayCursor + dOffset) % dayKeys.size());
-                        List<TimeSlot> altSlots = dayToSlots.get(altDay);
-                        Set<Integer> altUsed = dayUsedPeriods.computeIfAbsent(altDay, k -> new HashSet<>());
-                        for (int pairIdx = 0; pairIdx < validLabPairs.length; pairIdx++) {
-                            int pA = validLabPairs[pairIdx][0];
-                            int pB = validLabPairs[pairIdx][1];
-                            if (altSlots != null && pB <= altSlots.size() && !altUsed.contains(pA) && !altUsed.contains(pB)) {
-                                targetDay = altDay;
-                                dSlots = altSlots;
-                                usedP = altUsed;
-                                selectedPairIdx = pairIdx;
-                                break;
-                            }
-                        }
-                        if (selectedPairIdx != -1) break;
-                    }
-                }
-
-                int p1 = (selectedPairIdx != -1) ? validLabPairs[selectedPairIdx][0] : 2;
-                int p2 = (selectedPairIdx != -1) ? validLabPairs[selectedPairIdx][1] : 3;
+                String batchTag = (cs1.getBatch() != null && !cs1.getBatch().trim().isEmpty())
+                        ? cs1.getBatch().trim().toUpperCase() : "ALL";
+                String tKey = cs1.getFacultyId() != null && !cs1.getFacultyId().trim().isEmpty()
+                        ? cs1.getFacultyId().trim()
+                        : (cs1.getTeacherName() != null ? cs1.getTeacherName().trim() : "FAC_" + labIdx);
 
                 TimeSlot slot1 = null;
                 TimeSlot slot2 = null;
-                if (dSlots != null) {
-                    for (TimeSlot ts : dSlots) {
-                        if (ts.getPeriodNumber() == p1) slot1 = ts;
-                        if (ts.getPeriodNumber() == p2) slot2 = ts;
+                Classroom labRoom = null;
+
+                // Try parallel B2 pairing with an unpaired B1 lab block if different teacher & free lab room
+                if ("B2".equals(batchTag)) {
+                    for (int bIdx = 0; bIdx < b1SlotList.size(); bIdx++) {
+                        if (b1PairedList.get(bIdx)) continue;
+                        if (tKey.equals(b1TeacherList.get(bIdx))) continue;
+                        TimeSlot s1 = b1SlotList.get(bIdx)[0];
+                        TimeSlot s2 = b1SlotList.get(bIdx)[1];
+                        String d = s1.getDayOfWeek();
+                        int p1 = s1.getPeriodNumber();
+                        int p2 = s2.getPeriodNumber();
+                        boolean b2Busy = (batchUsedPeriods.containsKey(d + "@B2") && (batchUsedPeriods.get(d + "@B2").contains(p1) || batchUsedPeriods.get(d + "@B2").contains(p2)))
+                                || (batchUsedPeriods.containsKey(d + "@ALL") && (batchUsedPeriods.get(d + "@ALL").contains(p1) || batchUsedPeriods.get(d + "@ALL").contains(p2)));
+                        if (b2Busy || usedTeacherSlots.contains(tKey + "@" + d + "@P" + p1) || usedTeacherSlots.contains(tKey + "@" + d + "@P" + p2)) {
+                            continue;
+                        }
+                        for (Classroom r : labRooms) {
+                            if (!usedRoomSlots.contains(r.getId() + "@" + d + "@P" + p1)
+                                    && !usedRoomSlots.contains(r.getId() + "@" + d + "@P" + p2)) {
+                                slot1 = s1;
+                                slot2 = s2;
+                                labRoom = r;
+                                b1PairedList.set(bIdx, true);
+                                batchUsedPeriods.computeIfAbsent(d + "@B2", k -> new HashSet<>()).add(p1);
+                                batchUsedPeriods.computeIfAbsent(d + "@B2", k -> new HashSet<>()).add(p2);
+                                batchUsedPeriods.computeIfAbsent(d + "@ALL", k -> new HashSet<>()).add(p1);
+                                batchUsedPeriods.computeIfAbsent(d + "@ALL", k -> new HashSet<>()).add(p2);
+                                dayUsedPeriods.computeIfAbsent(d, k -> new HashSet<>()).add(p1);
+                                dayUsedPeriods.computeIfAbsent(d, k -> new HashSet<>()).add(p2);
+                                usedTeacherSlots.add(tKey + "@" + d + "@P" + p1);
+                                usedTeacherSlots.add(tKey + "@" + d + "@P" + p2);
+                                usedRoomSlots.add(r.getId() + "@" + d + "@P" + p1);
+                                usedRoomSlots.add(r.getId() + "@" + d + "@P" + p2);
+                                break;
+                            }
+                        }
+                        if (slot1 != null) break;
                     }
                 }
-                if (slot1 == null && !slots.isEmpty()) slot1 = slots.get(0);
-                if (slot2 == null && !slots.isEmpty()) slot2 = slots.size() > 1 ? slots.get(1) : slots.get(0);
 
-                Classroom labRoom = labRooms.get(random.nextInt(labRooms.size()));
+                if (slot1 == null || slot2 == null || labRoom == null) {
+                    String foundDay = null;
+                    int foundP1 = -1;
+                    int foundP2 = -1;
+
+                    for (int dOffset = 0; dOffset < dayKeys.size(); dOffset++) {
+                        String candDay = dayKeys.get((labDayCursor + dOffset) % dayKeys.size());
+                        List<TimeSlot> dSlots = dayToSlots.get(candDay);
+                        boolean isSat = "Saturday".equalsIgnoreCase(candDay);
+                        if (dSlots == null) continue;
+
+                        for (int[] pair : validLabPairs) {
+                            if (isSat && pair[1] > 5) continue;
+                            TimeSlot s1 = null, s2 = null;
+                            for (TimeSlot ts : dSlots) {
+                                if (ts.getPeriodNumber() == pair[0] && !ts.isBreakSlot()) s1 = ts;
+                                if (ts.getPeriodNumber() == pair[1] && !ts.isBreakSlot()) s2 = ts;
+                            }
+                            if (s1 == null || s2 == null) continue;
+
+                            boolean batchConflict;
+                            if ("ALL".equals(batchTag)) {
+                                batchConflict = (batchUsedPeriods.containsKey(candDay + "@ALL") && (batchUsedPeriods.get(candDay + "@ALL").contains(pair[0]) || batchUsedPeriods.get(candDay + "@ALL").contains(pair[1])))
+                                        || (batchUsedPeriods.containsKey(candDay + "@B1") && (batchUsedPeriods.get(candDay + "@B1").contains(pair[0]) || batchUsedPeriods.get(candDay + "@B1").contains(pair[1])))
+                                        || (batchUsedPeriods.containsKey(candDay + "@B2") && (batchUsedPeriods.get(candDay + "@B2").contains(pair[0]) || batchUsedPeriods.get(candDay + "@B2").contains(pair[1])));
+                            } else {
+                                batchConflict = (batchUsedPeriods.containsKey(candDay + "@" + batchTag) && (batchUsedPeriods.get(candDay + "@" + batchTag).contains(pair[0]) || batchUsedPeriods.get(candDay + "@" + batchTag).contains(pair[1])))
+                                        || (batchUsedPeriods.containsKey(candDay + "@ALL") && (batchUsedPeriods.get(candDay + "@ALL").contains(pair[0]) || batchUsedPeriods.get(candDay + "@ALL").contains(pair[1])));
+                            }
+                            if (batchConflict) continue;
+                            if (usedTeacherSlots.contains(tKey + "@" + candDay + "@P" + pair[0])
+                                    || usedTeacherSlots.contains(tKey + "@" + candDay + "@P" + pair[1])) {
+                                continue;
+                            }
+
+                            for (int rOff = 0; rOff < labRooms.size(); rOff++) {
+                                Classroom candRoom = labRooms.get((labIdx + rOff) % labRooms.size());
+                                if (!usedRoomSlots.contains(candRoom.getId() + "@" + candDay + "@P" + pair[0])
+                                        && !usedRoomSlots.contains(candRoom.getId() + "@" + candDay + "@P" + pair[1])) {
+                                    foundDay = candDay;
+                                    foundP1 = pair[0];
+                                    foundP2 = pair[1];
+                                    slot1 = s1;
+                                    slot2 = s2;
+                                    labRoom = candRoom;
+                                    break;
+                                }
+                            }
+                            if (foundDay != null) break;
+                        }
+                        if (foundDay != null) break;
+                    }
+
+                    if (foundDay == null || slot1 == null || slot2 == null || labRoom == null) {
+                        unschedulableConflicts.add("No conflict-free continuous 2-hour block (P2-P3, P4-P5, P6-P7, or P7-P8) available for lab '"
+                                + cs1.getSubjectName() + "' (" + batchTag + ") with teacher/room constraints.");
+                        labDayCursor++;
+                        continue;
+                    }
+
+                    if ("ALL".equals(batchTag)) {
+                        batchUsedPeriods.computeIfAbsent(foundDay + "@ALL", k -> new HashSet<>()).add(foundP1);
+                        batchUsedPeriods.computeIfAbsent(foundDay + "@ALL", k -> new HashSet<>()).add(foundP2);
+                        batchUsedPeriods.computeIfAbsent(foundDay + "@B1", k -> new HashSet<>()).add(foundP1);
+                        batchUsedPeriods.computeIfAbsent(foundDay + "@B1", k -> new HashSet<>()).add(foundP2);
+                        batchUsedPeriods.computeIfAbsent(foundDay + "@B2", k -> new HashSet<>()).add(foundP1);
+                        batchUsedPeriods.computeIfAbsent(foundDay + "@B2", k -> new HashSet<>()).add(foundP2);
+                    } else {
+                        batchUsedPeriods.computeIfAbsent(foundDay + "@" + batchTag, k -> new HashSet<>()).add(foundP1);
+                        batchUsedPeriods.computeIfAbsent(foundDay + "@" + batchTag, k -> new HashSet<>()).add(foundP2);
+                        batchUsedPeriods.computeIfAbsent(foundDay + "@ALL", k -> new HashSet<>()).add(foundP1);
+                        batchUsedPeriods.computeIfAbsent(foundDay + "@ALL", k -> new HashSet<>()).add(foundP2);
+                    }
+                    dayUsedPeriods.computeIfAbsent(foundDay, k -> new HashSet<>()).add(foundP1);
+                    dayUsedPeriods.computeIfAbsent(foundDay, k -> new HashSet<>()).add(foundP2);
+                    usedTeacherSlots.add(tKey + "@" + foundDay + "@P" + foundP1);
+                    usedTeacherSlots.add(tKey + "@" + foundDay + "@P" + foundP2);
+                    usedRoomSlots.add(labRoom.getId() + "@" + foundDay + "@P" + foundP1);
+                    usedRoomSlots.add(labRoom.getId() + "@" + foundDay + "@P" + foundP2);
+
+                    if ("B1".equals(batchTag)) {
+                        b1SlotList.add(new TimeSlot[]{slot1, slot2});
+                        b1TeacherList.add(tKey);
+                        b1PairedList.add(false);
+                    }
+                }
 
                 // Assign Hour 1 and Hour 2 with same lab room, same day, same batch
                 genes.add(new Gene(slot1, cs1, labRoom, false));
                 if (cs2 != null) {
                     genes.add(new Gene(slot2, cs2, labRoom, false));
-                }
-
-                // If not batched, mark periods used for full section
-                if (cs1.getBatch() == null || cs1.getBatch().isEmpty()) {
-                    usedP.add(p1);
-                    usedP.add(p2);
                 }
 
                 labDayCursor++;
@@ -446,6 +551,7 @@ public class GeneticAlgorithm {
             Chromosome chrom = new Chromosome(genes);
             chrom.setRetainedCount(retainedCount);
             chrom.setNewAllocationsCount(newSessionsCount);
+            chrom.setUnschedulableConflicts(unschedulableConflicts);
             ConstraintChecker.evaluateFitness(chrom);
             population.add(chrom);
         }
@@ -502,7 +608,12 @@ public class GeneticAlgorithm {
                 childGenes.add(p2.getGenes().get(i));
             }
         }
-        return new Chromosome(childGenes);
+        Chromosome child = new Chromosome(childGenes);
+        child.setUnschedulableConflicts(
+                p1.getUnschedulableConflicts() != null && !p1.getUnschedulableConflicts().isEmpty()
+                        ? p1.getUnschedulableConflicts()
+                        : p2.getUnschedulableConflicts());
+        return child;
     }
 
     private void mutate(Chromosome c, List<TimeSlot> slots, List<Classroom> rooms) {
@@ -510,12 +621,73 @@ public class GeneticAlgorithm {
         int idx = random.nextInt(c.getGenes().size());
         Gene gene = c.getGenes().get(idx);
         if (gene.isRetained()) return;
-        gene.setTimeSlot(slots.get(random.nextInt(slots.size())));
 
         boolean isLab = gene.getClassSession() != null && gene.getClassSession().isLab();
+        if (isLab) {
+            // Mutate continuous 2-hour lab pair atomically onto a valid non-break consecutive pair
+            Gene partner = null;
+            String gDay = gene.getTimeSlot() != null ? gene.getTimeSlot().getDayOfWeek() : "";
+            String gSub = gene.getClassSession().getClassAssignmentId() != null
+                    ? gene.getClassSession().getClassAssignmentId()
+                    : gene.getClassSession().getSubjectName();
+            String gBatch = gene.getClassSession().getBatch() != null ? gene.getClassSession().getBatch().trim().toUpperCase() : "ALL";
+            for (Gene g : c.getGenes()) {
+                if (g == null || g == gene || g.isRetained() || g.getClassSession() == null || g.getTimeSlot() == null) continue;
+                if (!g.getClassSession().isLab()) continue;
+                String sub = g.getClassSession().getClassAssignmentId() != null
+                        ? g.getClassSession().getClassAssignmentId()
+                        : g.getClassSession().getSubjectName();
+                String batch = g.getClassSession().getBatch() != null ? g.getClassSession().getBatch().trim().toUpperCase() : "ALL";
+                if (gDay.equalsIgnoreCase(g.getTimeSlot().getDayOfWeek())
+                        && gSub != null && gSub.equals(sub)
+                        && gBatch.equals(batch)) {
+                    partner = g;
+                    break;
+                }
+            }
+            int[][] validPairs = {{2, 3}, {4, 5}, {6, 7}, {7, 8}};
+            Map<String, Map<Integer, TimeSlot>> dayMap = new HashMap<>();
+            for (TimeSlot s : slots) {
+                if (s == null || s.isBreakSlot() || s.getDayOfWeek() == null) continue;
+                dayMap.computeIfAbsent(s.getDayOfWeek(), k -> new HashMap<>()).put(s.getPeriodNumber(), s);
+            }
+            List<TimeSlot[]> pairs = new ArrayList<>();
+            for (Map.Entry<String, Map<Integer, TimeSlot>> e : dayMap.entrySet()) {
+                boolean isSat = "Saturday".equalsIgnoreCase(e.getKey());
+                for (int[] p : validPairs) {
+                    if (isSat && p[1] > 5) continue;
+                    TimeSlot s1 = e.getValue().get(p[0]);
+                    TimeSlot s2 = e.getValue().get(p[1]);
+                    if (s1 != null && s2 != null) pairs.add(new TimeSlot[]{s1, s2});
+                }
+            }
+            List<Classroom> labCandidates = new ArrayList<>();
+            for (Classroom r : rooms) {
+                if (r != null && r.isHasLabEquipment()) labCandidates.add(r);
+            }
+            if (labCandidates.isEmpty()) labCandidates = rooms;
+            Classroom pickedRoom = labCandidates.get(random.nextInt(labCandidates.size()));
+            if (!pairs.isEmpty()) {
+                TimeSlot[] np = pairs.get(random.nextInt(pairs.size()));
+                if (partner != null) {
+                    boolean firstHalf = gene.getTimeSlot() != null && partner.getTimeSlot() != null
+                            && gene.getTimeSlot().getPeriodNumber() <= partner.getTimeSlot().getPeriodNumber();
+                    gene.setTimeSlot(firstHalf ? np[0] : np[1]);
+                    partner.setTimeSlot(firstHalf ? np[1] : np[0]);
+                    gene.setClassroom(pickedRoom);
+                    partner.setClassroom(pickedRoom);
+                } else {
+                    gene.setTimeSlot(np[0]);
+                    gene.setClassroom(pickedRoom);
+                }
+            }
+            return;
+        }
+
+        gene.setTimeSlot(slots.get(random.nextInt(slots.size())));
         List<Classroom> candidates = new ArrayList<>();
         for (Classroom r : rooms) {
-            if (isLab ? r.isHasLabEquipment() : !r.isHasLabEquipment()) {
+            if (!r.isHasLabEquipment()) {
                 candidates.add(r);
             }
         }

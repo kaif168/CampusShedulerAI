@@ -25,9 +25,11 @@ public class ConstraintChecker {
         Map<String, List<String>> sectionSlotMap = new HashMap<>();
 
         Map<String, Integer> teacherWeeklyWorkload = new HashMap<>();
+        Set<String> teacherWorkedSlots = new HashSet<>();
         Map<String, String> teacherDesignations = new HashMap<>();
         Map<String, Integer> sectionDailyLoad = new HashMap<>();
         Map<String, Map<String, Integer>> teacherDailyConsecutive = new HashMap<>();
+        Map<String, List<Gene>> labGroupGenes = new HashMap<>();
 
         // Individual violation details
         List<String> c1Affected = new ArrayList<>(); // Teacher double booking
@@ -113,8 +115,12 @@ public class ConstraintChecker {
                 c5Affected.add("Lab session '" + subjectName + "' scheduled in room '" + roomName + "' lacking lab equipment");
             }
 
-            // 6. Workload tracking
-            teacherWeeklyWorkload.put(facId, teacherWeeklyWorkload.getOrDefault(facId, 0) + 1);
+            // 6. Workload tracking (deduplicated per faculty/day/period)
+            String workSlotKey = facId + "@" + day + "@P" + period;
+            if (!teacherWorkedSlots.contains(workSlotKey)) {
+                teacherWorkedSlots.add(workSlotKey);
+                teacherWeeklyWorkload.put(facId, teacherWeeklyWorkload.getOrDefault(facId, 0) + 1);
+            }
             if (gene.getClassSession().getFacultyDesignation() != null) {
                 teacherDesignations.put(facId, gene.getClassSession().getFacultyDesignation());
             }
@@ -144,16 +150,13 @@ public class ConstraintChecker {
                 c10Affected.add("Heavy theory subject '" + subjectName + "' scheduled in late afternoon period " + period);
             }
 
-            // 11. Multi-session lab block continuity check
-            // Valid 2-period lab block intervals: (2,3), (4,5), (6,7), (7,8)
+            // 11. Track lab genes per section/batch/subject/day for 2-hour block continuity audit
             if (gene.getClassSession().isLab()) {
-                if (period == 1) {
-                    c11Affected.add("Lab session '" + subjectName + "' cannot start at Period 1 (interrupted by morning tea break)");
-                } else if (period == 5) {
-                    c11Affected.add("Lab session '" + subjectName + "' cannot start at Period 5 (interrupted by lunch break)");
-                } else if (period == (isShortDay ? 5 : 8)) {
-                    c11Affected.add("Lab session '" + subjectName + "' at period " + period + " lacks second consecutive hour");
-                }
+                String caOrSub = gene.getClassSession().getClassAssignmentId() != null
+                        ? gene.getClassSession().getClassAssignmentId()
+                        : subjectName;
+                String labGroupKey = secKey + "@" + batchTag + "@" + caOrSub + "@" + day;
+                labGroupGenes.computeIfAbsent(labGroupKey, k -> new ArrayList<>()).add(gene);
             }
 
             // 12. Teacher Dept / Qualification mismatch check (if applicable)
@@ -187,6 +190,43 @@ public class ConstraintChecker {
                 sectionDayPeriods.put(secDayKey, new HashSet<>());
             }
             sectionDayPeriods.get(secDayKey).add(period);
+        }
+
+        // Evaluate HC-11: Continuous 2-hour non-break lab block check ((2,3), (4,5), (6,7), (7,8))
+        if (chromosome.getUnschedulableConflicts() != null) {
+            c11Affected.addAll(chromosome.getUnschedulableConflicts());
+        }
+        for (List<Gene> gList : labGroupGenes.values()) {
+            List<Gene> sorted = new ArrayList<>(gList);
+            Collections.sort(sorted, (a, b) -> Integer.compare(
+                    a.getTimeSlot().getPeriodNumber(),
+                    b.getTimeSlot().getPeriodNumber()));
+            Gene first = sorted.get(0);
+            String subName = first.getClassSession().getSubjectName();
+            String bLbl = first.getClassSession().getBatch() != null ? first.getClassSession().getBatch() : "ALL";
+            String dLbl = first.getTimeSlot().getDayOfWeek();
+            boolean isSat = "Saturday".equalsIgnoreCase(dLbl);
+
+            if (sorted.size() % 2 != 0) {
+                c11Affected.add("Lab '" + subName + "' (" + bLbl + ") on " + dLbl + " has " + sorted.size() + " slot(s) - requires continuous 2-hour block");
+                continue;
+            }
+            for (int idx = 0; idx < sorted.size(); idx += 2) {
+                Gene gA = sorted.get(idx);
+                Gene gB = sorted.get(idx + 1);
+                int p1 = gA.getTimeSlot().getPeriodNumber();
+                int p2 = gB.getTimeSlot().getPeriodNumber();
+                boolean validPair = (p1 == 2 && p2 == 3)
+                        || (p1 == 4 && p2 == 5)
+                        || (!isSat && ((p1 == 6 && p2 == 7) || (p1 == 7 && p2 == 8)));
+                if (!validPair) {
+                    c11Affected.add("Lab '" + subName + "' (" + bLbl + ") on " + dLbl + " occupies non-continuous periods P" + p1 + " & P" + p2);
+                }
+                if (gA.getClassroom() != null && gB.getClassroom() != null
+                        && gA.getClassroom().getId() != null && !gA.getClassroom().getId().equals(gB.getClassroom().getId())) {
+                    c11Affected.add("Lab '" + subName + "' (" + bLbl + ") on " + dLbl + " switches rooms across 2-hour block");
+                }
+            }
         }
 
         // Evaluate HC-16: Day Start Time (Must start at Period 1 / 8:20 AM) & internal contiguity

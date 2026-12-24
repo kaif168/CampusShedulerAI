@@ -491,6 +491,8 @@ public class OfficialOwnerDashboardActivity extends AppCompatActivity
                     )
             );
 
+        } else if (itemId == R.id.nav_owner_notifications) {
+            startActivity(new Intent(this, StudentNotificationActivity.class));
         } else if (itemId == R.id.nav_owner_analytics) {
 
             startActivity(

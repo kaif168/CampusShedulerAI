@@ -8,10 +8,12 @@ import android.util.Base64;
 import android.widget.ImageView;
 
 import com.campusscheduler.ai.R;
+import com.campusscheduler.ai.models.ClassSession;
 import com.campusscheduler.ai.models.NotificationItem;
 import com.campusscheduler.ai.models.User;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QuerySnapshot;
@@ -59,6 +61,98 @@ public class PlatformSyncHelper {
         return new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(new Date(millis));
     }
 
+    public static long parseTimestampObj(Object raw) {
+        if (raw == null) return 0L;
+        if (raw instanceof Number) return ((Number) raw).longValue();
+        if (raw instanceof Timestamp) return ((Timestamp) raw).toDate().getTime();
+        if (raw instanceof Date) return ((Date) raw).getTime();
+        String s = raw.toString().trim();
+        if (s.matches("\\d+")) {
+            try {
+                return Long.parseLong(s);
+            } catch (Exception ignored) {}
+        }
+        return 0L;
+    }
+
+    public static long safeLong(DocumentSnapshot doc, String... keys) {
+        if (doc == null || keys == null) return 0L;
+        for (String key : keys) {
+            if (key == null) continue;
+            Object val = doc.get(key);
+            long parsed = parseTimestampObj(val);
+            if (parsed > 0) return parsed;
+        }
+        return 0L;
+    }
+
+    public static String safeString(DocumentSnapshot doc, String... keys) {
+        if (doc == null || keys == null) return null;
+        for (String key : keys) {
+            if (key == null) continue;
+            Object val = doc.get(key);
+            if (val != null) {
+                String s = val.toString().trim();
+                if (!s.isEmpty()) return s;
+            }
+        }
+        return null;
+    }
+
+    public static List<String> safeStringList(DocumentSnapshot doc, String... keys) {
+        List<String> out = new ArrayList<>();
+        if (doc == null || keys == null) return out;
+        for (String key : keys) {
+            Object val = doc.get(key);
+            if (val instanceof List<?>) {
+                for (Object item : (List<?>) val) {
+                    if (item != null) {
+                        String s = item.toString().trim();
+                        if (!s.isEmpty()) out.add(s);
+                    }
+                }
+                if (!out.isEmpty()) return out;
+            } else if (val instanceof String) {
+                for (String part : ((String) val).split(",")) {
+                    String s = part.trim();
+                    if (!s.isEmpty()) out.add(s);
+                }
+                if (!out.isEmpty()) return out;
+            }
+        }
+        return out;
+    }
+
+    public static NotificationItem buildSafeNotificationItem(DocumentSnapshot doc) {
+        if (doc == null) return null;
+        NotificationItem item = new NotificationItem();
+        String docId = safeString(doc, "id");
+        item.setId(docId != null ? docId : doc.getId());
+        item.setAnnouncementId(safeString(doc, "announcementId"));
+        String title = safeString(doc, "title", "subject", "updateType");
+        item.setTitle(title != null ? title : "Campus Notification");
+        String msg = safeString(doc, "message", "releaseNotes", "description", "body");
+        item.setMessage(msg != null ? msg : "");
+        String type = safeString(doc, "type", "updateType", "updateTypeCode", "category");
+        item.setType(type != null ? type : "GENERAL");
+        String cat = safeString(doc, "category", "updateTypeCode", "type");
+        item.setCategory(cat != null ? cat : "GENERAL");
+        item.setCollegeId(safeString(doc, "collegeId", "targetCollegeId"));
+        item.setDepartmentId(safeString(doc, "departmentId"));
+        item.setRecipientRole(safeString(doc, "recipientRole"));
+        item.setSenderRole(safeString(doc, "senderRole", "publishedByRole"));
+        item.setSenderName(safeString(doc, "senderName", "publishedByName", "publishedByEmail"));
+        List<String> targetColleges = safeStringList(doc, "targetCollegeIds");
+        if (!targetColleges.isEmpty()) item.setTargetCollegeIds(targetColleges);
+        List<String> targetRoles = safeStringList(doc, "targetRoles");
+        if (!targetRoles.isEmpty()) item.setTargetRoles(targetRoles);
+        List<String> emails = safeStringList(doc, "customUserEmails", "customEmails");
+        if (!emails.isEmpty()) item.setCustomUserEmails(emails);
+        long ts = safeLong(doc, "createdAt", "timestamp");
+        item.setTimestamp(ts > 0 ? ts : System.currentTimeMillis());
+        return item;
+    }
+
     public static long parseTimestampMs(NotificationItem item) {
         if (item == null) return 0L;
         if (item.getCreatedAt() > 0) return item.getCreatedAt();
@@ -78,53 +172,66 @@ public class PlatformSyncHelper {
         String userEmail = user.getEmail() != null ? user.getEmail().trim().toLowerCase(Locale.ROOT) : "";
 
         // Private single-user targeted alert (profile approvals, feedback status updates)
-        String targetUid = doc.getString("targetUserUid");
-        if (targetUid != null && !targetUid.trim().isEmpty()) {
-            return user.getUid() != null && targetUid.trim().equals(user.getUid().trim());
+        String targetUid = safeString(doc, "targetUserUid");
+        if (targetUid != null && !targetUid.isEmpty()) {
+            return user.getUid() != null && targetUid.equals(user.getUid().trim());
+        }
+
+        // Owners only see global announcements, platformUpdates, or items targeted at OFFICIAL_OWNER
+        if ("OFFICIAL_OWNER".equals(userRole)) {
+            List<String> tRoles = safeStringList(doc, "targetRoles");
+            String recRole = safeString(doc, "recipientRole");
+            String scope = safeString(doc, "audienceScope", "targetAudience");
+            String cid = safeString(doc, "collegeId");
+            String annId = safeString(doc, "announcementId");
+            boolean explicitOwner = "OFFICIAL_OWNER".equals(normalizeRole(recRole))
+                    || "ALL".equalsIgnoreCase(recRole);
+            for (String r : tRoles) {
+                String nr = normalizeRole(r);
+                if ("OFFICIAL_OWNER".equals(nr) || "ALL".equals(nr) || "ALL_USERS".equals(nr)) {
+                    explicitOwner = true;
+                    break;
+                }
+            }
+            boolean globalBroadcast = "ALL_COLLEGES".equalsIgnoreCase(scope)
+                    || "ALL_COLLEGES".equalsIgnoreCase(cid)
+                    || "GLOBAL".equalsIgnoreCase(cid)
+                    || (annId != null && !annId.isEmpty())
+                    || (doc.getReference().getParent().getId().equals("announcements")
+                        || doc.getReference().getParent().getId().equals("platformUpdates"));
+            return explicitOwner || globalBroadcast;
         }
 
         // Custom emails targeting
-        Object customObj = doc.get("customUserEmails");
-        if (customObj == null) customObj = doc.get("customEmails");
-        if (customObj instanceof List<?>) {
-            List<?> rawList = (List<?>) customObj;
-            if (!rawList.isEmpty()) {
-                for (Object o : rawList) {
-                    if (o != null && userEmail.equals(o.toString().trim().toLowerCase(Locale.ROOT))) {
-                        return true;
-                    }
-                }
-                if ("CUSTOM".equalsIgnoreCase(doc.getString("audiencePreset"))) {
-                    return false;
+        List<String> rawEmails = safeStringList(doc, "customUserEmails", "customEmails");
+        if (!rawEmails.isEmpty()) {
+            for (String em : rawEmails) {
+                if (userEmail.equals(em.trim().toLowerCase(Locale.ROOT))) {
+                    return true;
                 }
             }
-        }
-
-        // Owners always see broadcasts
-        if ("OFFICIAL_OWNER".equals(userRole)) {
-            return true;
+            return false;
         }
 
         // College match check
-        String scope = doc.getString("audienceScope");
+        String scope = safeString(doc, "audienceScope", "targetAudience");
         boolean collegeMatches = "ALL_COLLEGES".equalsIgnoreCase(scope);
         if (!collegeMatches) {
-            Object targetsObj = doc.get("targetCollegeIds");
-            if (targetsObj instanceof List<?> && !((List<?>) targetsObj).isEmpty()) {
-                for (Object cid : (List<?>) targetsObj) {
-                    if (cid != null) {
-                        String val = cid.toString().trim();
-                        if ("ALL".equalsIgnoreCase(val) || val.equalsIgnoreCase(userCollegeId)) {
-                            collegeMatches = true;
-                            break;
-                        }
+            List<String> targetColleges = safeStringList(doc, "targetCollegeIds");
+            if (!targetColleges.isEmpty()) {
+                for (String val : targetColleges) {
+                    if ("ALL".equalsIgnoreCase(val) || "ALL_COLLEGES".equalsIgnoreCase(val)
+                            || val.equalsIgnoreCase(userCollegeId)) {
+                        collegeMatches = true;
+                        break;
                     }
                 }
             } else {
-                String cId = doc.getString("collegeId");
-                String tcId = doc.getString("targetCollegeId");
-                if ((cId == null || cId.trim().isEmpty() || "ALL".equalsIgnoreCase(cId.trim()) || cId.trim().equalsIgnoreCase(userCollegeId))
-                        && (tcId == null || tcId.trim().isEmpty() || tcId.trim().equalsIgnoreCase(userCollegeId))) {
+                String cId = safeString(doc, "collegeId");
+                String tcId = safeString(doc, "targetCollegeId");
+                if ((cId == null || cId.isEmpty() || "ALL".equalsIgnoreCase(cId) || "ALL_COLLEGES".equalsIgnoreCase(cId)
+                        || "GLOBAL".equalsIgnoreCase(cId) || cId.equalsIgnoreCase(userCollegeId))
+                        && (tcId == null || tcId.isEmpty() || tcId.equalsIgnoreCase(userCollegeId))) {
                     collegeMatches = true;
                 }
             }
@@ -132,11 +239,10 @@ public class PlatformSyncHelper {
         if (!collegeMatches) return false;
 
         // Role match check
-        Object rolesObj = doc.get("targetRoles");
-        if (rolesObj instanceof List<?> && !((List<?>) rolesObj).isEmpty()) {
-            for (Object r : (List<?>) rolesObj) {
-                if (r == null) continue;
-                String normTarget = normalizeRole(r.toString());
+        List<String> rolesList = safeStringList(doc, "targetRoles");
+        if (!rolesList.isEmpty()) {
+            for (String r : rolesList) {
+                String normTarget = normalizeRole(r);
                 if ("ALL".equals(normTarget) || "ALL_USERS".equals(normTarget) || normTarget.equals(userRole)) {
                     return true;
                 }
@@ -144,10 +250,10 @@ public class PlatformSyncHelper {
             return false;
         }
 
-        String recipientRole = doc.getString("recipientRole");
-        if (recipientRole == null || recipientRole.trim().isEmpty()
-                || "ALL".equalsIgnoreCase(recipientRole.trim())
-                || "ALL_USERS".equalsIgnoreCase(recipientRole.trim())) {
+        String recipientRole = safeString(doc, "recipientRole");
+        if (recipientRole == null || recipientRole.isEmpty()
+                || "ALL".equalsIgnoreCase(recipientRole)
+                || "ALL_USERS".equalsIgnoreCase(recipientRole)) {
             return true;
         }
         return normalizeRole(recipientRole).equals(userRole);
@@ -335,23 +441,127 @@ public class PlatformSyncHelper {
         });
     }
 
-    public static void markNotificationRead(User user, NotificationItem item) {
-        if (user == null || item == null) return;
-        String uid = user.getUid();
-        if (uid == null || uid.trim().isEmpty()) return;
-        String keyId = item.getAnnouncementId() != null && !item.getAnnouncementId().isEmpty()
-                ? item.getAnnouncementId()
-                : item.getId();
-        if (keyId == null || keyId.trim().isEmpty()) return;
+    public interface MarkReadCallback {
+        void onComplete(boolean success, String errorMessage);
+    }
 
-        String docId = uid + "_" + keyId;
+    public static void markNotificationRead(User user, NotificationItem item) {
+        markNotificationRead(user, item, null);
+    }
+
+    public static void markNotificationRead(User user, NotificationItem item, MarkReadCallback callback) {
+        if (user == null || item == null) {
+            if (callback != null) callback.onComplete(false, "Missing user session or notification item.");
+            return;
+        }
+        String uid = user.getUid();
+        if (uid == null || uid.trim().isEmpty()) {
+            if (callback != null) callback.onComplete(false, "Authenticated user UID is missing.");
+            return;
+        }
+        String keyId = item.getAnnouncementId() != null && !item.getAnnouncementId().trim().isEmpty()
+                ? item.getAnnouncementId().trim()
+                : (item.getId() != null ? item.getId().trim() : "");
+        if (keyId.isEmpty()) {
+            if (callback != null) callback.onComplete(false, "Notification ID is missing.");
+            return;
+        }
+        if (keyId.length() > 120) keyId = keyId.substring(0, 120);
+
+        String docId = (uid + "_" + keyId).replaceAll("[^a-zA-Z0-9_-]", "_");
+        if (docId.length() > 120) docId = docId.substring(0, 120);
+
         Map<String, Object> data = new HashMap<>();
         data.put("id", docId);
         data.put("userUid", uid);
         data.put("notificationId", keyId);
         data.put("read", true);
         data.put("readAt", System.currentTimeMillis());
-        FirebaseHelper.getUserNotificationsRef().document(docId).set(data, SetOptions.merge());
+
+        final String primaryKey = keyId;
+        FirebaseHelper.getUserNotificationsRef().document(docId).set(data, SetOptions.merge())
+                .addOnSuccessListener(unused -> {
+                    // Also mirror canonical doc id if announcementId != item.getId()
+                    if (item.getId() != null && !item.getId().trim().isEmpty() && !primaryKey.equals(item.getId().trim())) {
+                        String altKey = item.getId().trim();
+                        if (altKey.length() > 120) altKey = altKey.substring(0, 120);
+                        String altDocId = (uid + "_" + altKey).replaceAll("[^a-zA-Z0-9_-]", "_");
+                        if (altDocId.length() > 120) altDocId = altDocId.substring(0, 120);
+                        Map<String, Object> altData = new HashMap<>(data);
+                        altData.put("id", altDocId);
+                        altData.put("notificationId", altKey);
+                        FirebaseHelper.getUserNotificationsRef().document(altDocId).set(altData, SetOptions.merge());
+                    }
+                    if (callback != null) callback.onComplete(true, null);
+                })
+                .addOnFailureListener(e -> {
+                    if (callback != null) {
+                        callback.onComplete(false, e.getMessage() != null ? e.getMessage() : "Firestore write failed");
+                    }
+                });
+    }
+
+    public static int deducePeriodNumber(String startTime) {
+        if (startTime == null || startTime.trim().isEmpty()) return 0;
+        String s = startTime.trim();
+        if (s.contains("8:20")) return 1;
+        if (s.contains("9:20")) return 2;
+        if (s.contains("10:10")) return 3;
+        if (s.contains("11:00")) return 4;
+        if (s.contains("11:55")) return 5;
+        if (s.contains("1:40") || s.contains("13:40")) return 6;
+        if (s.contains("2:30") || s.contains("14:30")) return 7;
+        if (s.contains("3:20") || s.contains("15:20")) return 8;
+        int mins = UIUtils.parseTimeToMinutes(s);
+        if (mins >= 490 && mins < 550) return 1;
+        if (mins >= 550 && mins < 610) return 2;
+        if (mins >= 610 && mins < 660) return 3;
+        if (mins >= 660 && mins < 715) return 4;
+        if (mins >= 715 && mins < 775) return 5;
+        if (mins >= 810 && mins < 870) return 6;
+        if (mins >= 870 && mins < 920) return 7;
+        if (mins >= 920) return 8;
+        return 0;
+    }
+
+    public static List<Integer> expandSessionPeriodNumbers(ClassSession cs) {
+        List<Integer> list = new ArrayList<>();
+        if (cs == null) return list;
+        int startP = deducePeriodNumber(cs.getStartTime());
+        if (startP <= 0) return list;
+        int startMin = UIUtils.parseTimeToMinutes(cs.getStartTime());
+        int endMin = UIUtils.parseTimeToMinutes(cs.getEndTime());
+        int spanMin = endMin > startMin ? (endMin - startMin) : 0;
+        list.add(startP);
+        // Only expand a single row across 2 hours if actual clock span covers >= 75 mins
+        if (spanMin >= 75 && startP < 8 && startP != 1 && startP != 5) {
+            list.add(startP + 1);
+        }
+        return list;
+    }
+
+    /**
+     * Computes weekly faculty teaching hours without double-counting split 2-hour lab docs
+     * or parallel B1/B2 slots taught simultaneously.
+     */
+    public static int computeFacultyWorkloadHours(List<ClassSession> sessions) {
+        if (sessions == null || sessions.isEmpty()) return 0;
+        Set<String> occupiedSlots = new HashSet<>();
+        for (ClassSession s : sessions) {
+            if (s == null) continue;
+            String day = s.getDayOfWeek() != null ? s.getDayOfWeek().trim().toLowerCase(Locale.ROOT) : "monday";
+            List<Integer> periods = expandSessionPeriodNumbers(s);
+            if (periods.isEmpty()) {
+                String start = s.getStartTime() != null ? s.getStartTime().trim() : "";
+                String sub = s.getSubjectName() != null ? s.getSubjectName().trim() : "";
+                occupiedSlots.add(day + "__" + start + "__" + sub);
+            } else {
+                for (int p : periods) {
+                    occupiedSlots.add(day + "__P" + p);
+                }
+            }
+        }
+        return occupiedSlots.size();
     }
 
     public static boolean bindQrBitmap(ImageView iv, String dataUrl) {

@@ -94,6 +94,45 @@ public class SettingsActivity extends AppCompatActivity {
             btnBack.setOnClickListener(v -> finish());
         }
 
+        bindSettingsProfile();
+
+        // ------------------------------------------------------------
+        // CHANGE / RESET PASSWORD
+        // ------------------------------------------------------------
+
+        if (btnResetPassword != null) {
+            btnResetPassword.setOnClickListener(v -> showPasswordOptionsDialog());
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (currentUser != null && currentUser.getUid() != null && !currentUser.getUid().trim().isEmpty()) {
+            com.campusscheduler.ai.utils.FirebaseHelper.getUsersRef().document(currentUser.getUid()).get()
+                    .addOnSuccessListener(doc -> {
+                        if (doc != null && doc.exists()) {
+                            String phone = com.campusscheduler.ai.utils.PlatformSyncHelper.safeString(doc, "phone");
+                            String name = com.campusscheduler.ai.utils.PlatformSyncHelper.safeString(doc, "name");
+                            boolean changed = false;
+                            if (phone != null && !phone.equals(currentUser.getPhone())) {
+                                currentUser.setPhone(phone);
+                                changed = true;
+                            }
+                            if (name != null && !name.equals(currentUser.getName())) {
+                                currentUser.setName(name);
+                                changed = true;
+                            }
+                            if (changed) {
+                                LocalAuthManager.saveUserSession(this, currentUser);
+                                bindSettingsProfile();
+                            }
+                        }
+                    });
+        }
+    }
+
+    private void bindSettingsProfile() {
         // ------------------------------------------------------------
         // ACCOUNT & INSTITUTION INFORMATION
         // ------------------------------------------------------------
@@ -170,14 +209,6 @@ public class SettingsActivity extends AppCompatActivity {
                     tvSettingsCollegeContact.setText("Official Contact: " + contactEmail + " • " + contactPhone);
                 }
             });
-        }
-
-        // ------------------------------------------------------------
-        // CHANGE / RESET PASSWORD
-        // ------------------------------------------------------------
-
-        if (btnResetPassword != null) {
-            btnResetPassword.setOnClickListener(v -> showPasswordOptionsDialog());
         }
     }
 

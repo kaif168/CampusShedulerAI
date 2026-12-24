@@ -14,6 +14,7 @@ public class Chromosome implements Comparable<Chromosome> {
     private int newAllocationsCount = 0;
     private int changedCount = 0;
     private List<ConstraintEvaluationReport> constraintReports = new ArrayList<>();
+    private List<String> unschedulableConflicts = new ArrayList<>();
 
     public Chromosome() {
         this.genes = new ArrayList<>();
@@ -56,6 +57,11 @@ public class Chromosome implements Comparable<Chromosome> {
 
     public List<ConstraintEvaluationReport> getConstraintReports() { return constraintReports; }
     public void setConstraintReports(List<ConstraintEvaluationReport> constraintReports) { this.constraintReports = constraintReports; }
+
+    public List<String> getUnschedulableConflicts() { return unschedulableConflicts; }
+    public void setUnschedulableConflicts(List<String> unschedulableConflicts) {
+        this.unschedulableConflicts = unschedulableConflicts != null ? unschedulableConflicts : new ArrayList<>();
+    }
 
     @Override
     public int compareTo(Chromosome o) {

@@ -237,6 +237,10 @@ public class StudentDashboardActivity extends AppCompatActivity implements Navig
             currentUser.setName(u.getName());
             changed = true;
         }
+        if (u.getPhone() != null && !u.getPhone().equalsIgnoreCase(currentUser.getPhone())) {
+            currentUser.setPhone(u.getPhone());
+            changed = true;
+        }
         if (u.getSemester() != null && !u.getSemester().equalsIgnoreCase(currentUser.getSemester())) {
             currentUser.setSemester(u.getSemester());
             changed = true;

@@ -142,8 +142,8 @@ public class PlatformUpdatesActivity extends AppCompatActivity {
             if (cat == null) cat = doc.getString("type");
             String preset = doc.getString("audiencePreset");
             if (preset == null) preset = doc.getString("audienceScope");
-            Long created = doc.getLong("createdAt");
-            String when = PlatformSyncHelper.formatTimestamp(created != null ? created : 0L);
+            long created = PlatformSyncHelper.safeLong(doc, "createdAt", "timestamp");
+            String when = PlatformSyncHelper.formatTimestamp(created);
 
             new AlertDialog.Builder(this)
                     .setTitle(title != null ? title : "Announcement")
@@ -188,8 +188,8 @@ public class PlatformUpdatesActivity extends AppCompatActivity {
                     if (!exists) merged.add(u);
                 }
                 Collections.sort(merged, (a, b) -> {
-                    long tA = a.getLong("createdAt") != null ? a.getLong("createdAt") : 0L;
-                    long tB = b.getLong("createdAt") != null ? b.getLong("createdAt") : 0L;
+                    long tA = PlatformSyncHelper.safeLong(a, "createdAt", "timestamp");
+                    long tB = PlatformSyncHelper.safeLong(b, "createdAt", "timestamp");
                     return Long.compare(tB, tA);
                 });
 
@@ -197,11 +197,10 @@ public class PlatformUpdatesActivity extends AppCompatActivity {
                 historyLabels.clear();
                 for (DocumentSnapshot doc : merged) {
                     historyDocs.add(doc);
-                    String cat = doc.getString("category");
-                    if (cat == null) cat = doc.getString("type");
-                    String title = doc.getString("title");
-                    Long ts = doc.getLong("createdAt");
-                    String when = PlatformSyncHelper.formatTimestamp(ts != null ? ts : 0L);
+                    String cat = PlatformSyncHelper.safeString(doc, "category", "type", "updateTypeCode");
+                    String title = PlatformSyncHelper.safeString(doc, "title", "subject");
+                    long ts = PlatformSyncHelper.safeLong(doc, "createdAt", "timestamp");
+                    String when = PlatformSyncHelper.formatTimestamp(ts);
                     historyLabels.add("[" + (cat != null ? cat : "GENERAL") + "] " +
                             (title != null ? title : "Announcement") + "\n" + when);
                 }

@@ -523,27 +523,15 @@ public class TeacherDashboardActivity extends AppCompatActivity
                     int unreadCount = 0;
                     if (querySnapshots != null && !querySnapshots.isEmpty()) {
                         for (com.google.firebase.firestore.DocumentSnapshot doc : querySnapshots) {
-                            com.campusscheduler.ai.models.NotificationItem item =
-                                    doc.toObject(com.campusscheduler.ai.models.NotificationItem.class);
-                            if (item != null) {
-                                String rRole = item.getRecipientRole();
-                                String cId = item.getCollegeId();
-                                boolean isForTeacher = rRole == null || rRole.equalsIgnoreCase("All")
-                                        || rRole.equalsIgnoreCase("Teacher") || rRole.equalsIgnoreCase("Faculty");
-                                boolean matchesCollege = collegeId == null || cId == null || cId.isEmpty() || cId.equalsIgnoreCase(collegeId);
-
-                                if (isForTeacher && matchesCollege) {
-                                    long ts = item.getCreatedAt();
-                                    if (ts <= 0 && item.getTimestamp() != null && item.getTimestamp().matches("\\d+")) {
-                                        try {
-                                            ts = Long.parseLong(item.getTimestamp());
-                                        } catch (Exception ignored) {}
-                                    }
-                                    if (ts > lastCleared) {
-                                        unreadCount++;
-                                    }
+                            try {
+                                if (!com.campusscheduler.ai.utils.PlatformSyncHelper.doesNotificationMatchUser(doc, currentUser)) {
+                                    continue;
                                 }
-                            }
+                                long ts = com.campusscheduler.ai.utils.PlatformSyncHelper.safeLong(doc, "createdAt", "timestamp");
+                                if (ts > lastCleared) {
+                                    unreadCount++;
+                                }
+                            } catch (Exception ignored) {}
                         }
                     }
 

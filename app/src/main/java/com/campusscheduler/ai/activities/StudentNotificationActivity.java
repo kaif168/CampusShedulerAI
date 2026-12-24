@@ -54,6 +54,24 @@ public class StudentNotificationActivity extends AppCompatActivity {
         setContentView(R.layout.activity_student_notification);
 
         currentUser = LocalAuthManager.getCurrentLocalUser(this);
+        String safeCollegeId = LocalAuthManager.getSafeCollegeId(this, getIntent());
+        if (currentUser == null) {
+            currentUser = new User();
+            currentUser.setCollegeId(safeCollegeId);
+            currentUser.setRole("STUDENT");
+            if (FirebaseHelper.getAuth().getCurrentUser() != null) {
+                currentUser.setUid(FirebaseHelper.getAuth().getCurrentUser().getUid());
+                currentUser.setEmail(FirebaseHelper.getAuth().getCurrentUser().getEmail());
+            }
+        } else {
+            if (currentUser.getCollegeId() == null || currentUser.getCollegeId().trim().isEmpty()) {
+                currentUser.setCollegeId(safeCollegeId);
+            }
+            if ((currentUser.getUid() == null || currentUser.getUid().trim().isEmpty())
+                    && FirebaseHelper.getAuth().getCurrentUser() != null) {
+                currentUser.setUid(FirebaseHelper.getAuth().getCurrentUser().getUid());
+            }
+        }
 
         btnBack = findViewById(R.id.btnBack);
         btnClearAll = findViewById(R.id.btnClearAll);
@@ -84,7 +102,8 @@ public class StudentNotificationActivity extends AppCompatActivity {
                 holder.setText(R.id.tvTitle, badge + " " + (item.getTitle() != null ? item.getTitle() : "Academic Notification"));
                 String formattedWhen = PlatformSyncHelper.formatTimestamp(PlatformSyncHelper.parseTimestampMs(item));
                 String msg = item.getMessage() != null ? item.getMessage() : "";
-                holder.setText(R.id.tvSubtitle, msg + "\n\nCategory: " + cat + "  •  " + formattedWhen + "\n(Tap to view full notice)");
+                holder.setText(R.id.tvSubtitle, msg + "\n\nCategory: " + cat + "  •  " + formattedWhen
+                        + (item.isRead() ? "\nStatus: Read" : "\n(Tap to open or mark read)"));
                 holder.itemView.setOnClickListener(v -> openNotificationDetail(item));
             }, R.layout.item_generic);
             rvNotifications.setAdapter(adapter);
@@ -112,39 +131,104 @@ public class StudentNotificationActivity extends AppCompatActivity {
         }
     }
 
-    private void openNotificationDetail(NotificationItem item) {
-        if (item == null) return;
-        if (!item.isRead()) {
-            item.setRead(true);
-            String keyId = item.getAnnouncementId() != null && !item.getAnnouncementId().isEmpty()
-                    ? item.getAnnouncementId() : item.getId();
-            if (keyId != null) readIds.add(keyId);
-            PlatformSyncHelper.markNotificationRead(currentUser, item);
-            applyFilter();
-        }
-        String cat = item.getCategory() != null ? item.getCategory() : "GENERAL";
-        String sender = item.getSenderName() != null ? item.getSenderName() : "CampusSchedulerAI System";
-        String when = PlatformSyncHelper.formatTimestamp(PlatformSyncHelper.parseTimestampMs(item));
-        new AlertDialog.Builder(this)
-                .setTitle(item.getTitle() != null ? item.getTitle() : "Notification Details")
-                .setMessage("Category: " + cat + "\nFrom: " + sender + "\nDate: " + when +
-                        "\n\n" + (item.getMessage() != null ? item.getMessage() : ""))
-                .setPositiveButton("Close", null)
-                .show();
-    }
-
-    private void markAllRead() {
-        for (NotificationItem item : allMatchedList) {
-            if (!item.isRead()) {
+    private void persistNotificationRead(NotificationItem item) {
+        if (item == null || item.isRead()) return;
+        PlatformSyncHelper.markNotificationRead(currentUser, item, (success, errorMsg) -> runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (success) {
                 item.setRead(true);
                 String keyId = item.getAnnouncementId() != null && !item.getAnnouncementId().isEmpty()
                         ? item.getAnnouncementId() : item.getId();
                 if (keyId != null) readIds.add(keyId);
-                PlatformSyncHelper.markNotificationRead(currentUser, item);
+                if (item.getId() != null) readIds.add(item.getId());
+                applyFilter();
+                Toast.makeText(this, "Marked as Read", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "Failed to save read status: " + (errorMsg != null ? errorMsg : "Firestore error"), Toast.LENGTH_LONG).show();
             }
+        }));
+    }
+
+    private Class<?> resolveTargetDestination(NotificationItem item) {
+        if (item == null) return null;
+        String text = ((item.getType() != null ? item.getType() : "") + " "
+                + (item.getTitle() != null ? item.getTitle() : "")).toLowerCase(java.util.Locale.ROOT);
+        String role = PlatformSyncHelper.normalizeRole(currentUser != null ? currentUser.getRole() : "");
+        if (text.contains("feedback")) return FeedbackSupportActivity.class;
+        if (text.contains("profile")) return ProfileChangeRequestActivity.class;
+        if (text.contains("registration") && "COLLEGE_ADMIN".equals(role)) return AdminRegistrationRequestsActivity.class;
+        return null;
+    }
+
+    private void openNotificationDetail(NotificationItem item) {
+        if (item == null) return;
+        if (!item.isRead()) {
+            persistNotificationRead(item);
         }
-        applyFilter();
-        Toast.makeText(this, "All notifications marked as read.", Toast.LENGTH_SHORT).show();
+        String cat = item.getCategory() != null ? item.getCategory() : "GENERAL";
+        String sender = item.getSenderName() != null ? item.getSenderName() : "CampusSchedulerAI System";
+        String when = PlatformSyncHelper.formatTimestamp(PlatformSyncHelper.parseTimestampMs(item));
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(item.getTitle() != null ? item.getTitle() : "Notification Details")
+                .setMessage("Category: " + cat + "\nFrom: " + sender + "\nDate: " + when +
+                        "\n\n" + (item.getMessage() != null ? item.getMessage() : ""))
+                .setPositiveButton("Close", null);
+        if (!item.isRead()) {
+            builder.setNeutralButton("Mark as Read", (d, w) -> persistNotificationRead(item));
+        }
+        Class<?> targetDest = resolveTargetDestination(item);
+        if (targetDest != null) {
+            builder.setNegativeButton("Open Related Screen", (d, w) -> {
+                android.content.Intent intent = new android.content.Intent(this, targetDest);
+                String role = PlatformSyncHelper.normalizeRole(currentUser != null ? currentUser.getRole() : "");
+                if (targetDest == FeedbackSupportActivity.class && ("OFFICIAL_OWNER".equals(role) || "COLLEGE_ADMIN".equals(role))) {
+                    String titleLower = item.getTitle() != null ? item.getTitle().toLowerCase(java.util.Locale.ROOT) : "";
+                    if (titleLower.contains("new ") || titleLower.contains("escalated")) {
+                        intent.putExtra(FeedbackSupportActivity.EXTRA_MANAGE_MODE, true);
+                    }
+                }
+                startActivity(intent);
+            });
+        }
+        builder.show();
+    }
+
+    private void markAllRead() {
+        List<NotificationItem> unread = new ArrayList<>();
+        for (NotificationItem item : allMatchedList) {
+            if (!item.isRead()) unread.add(item);
+        }
+        if (unread.isEmpty()) {
+            Toast.makeText(this, "No unread notifications.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final int total = unread.size();
+        final int[] completed = {0};
+        final int[] succeeded = {0};
+        final String[] lastErr = {null};
+        for (NotificationItem item : unread) {
+            PlatformSyncHelper.markNotificationRead(currentUser, item, (ok, err) -> runOnUiThread(() -> {
+                completed[0]++;
+                if (ok) {
+                    succeeded[0]++;
+                    item.setRead(true);
+                    String keyId = item.getAnnouncementId() != null && !item.getAnnouncementId().isEmpty()
+                            ? item.getAnnouncementId() : item.getId();
+                    if (keyId != null) readIds.add(keyId);
+                    if (item.getId() != null) readIds.add(item.getId());
+                } else {
+                    lastErr[0] = err;
+                }
+                if (completed[0] >= total) {
+                    applyFilter();
+                    if (lastErr[0] != null && succeeded[0] < total) {
+                        Toast.makeText(this, "Marked " + succeeded[0] + "/" + total + " read. Error: " + lastErr[0], Toast.LENGTH_LONG).show();
+                    } else {
+                        Toast.makeText(this, "All notifications marked as read.", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            }));
+        }
     }
 
     private void confirmClearAllNotifications() {
@@ -213,22 +297,21 @@ public class StudentNotificationActivity extends AppCompatActivity {
             }
 
             for (DocumentSnapshot doc : candidates) {
-                if (!PlatformSyncHelper.doesNotificationMatchUser(doc, currentUser)) continue;
-                NotificationItem item = doc.toObject(NotificationItem.class);
-                if (item == null) continue;
-                if (item.getId() == null || item.getId().trim().isEmpty()) item.setId(doc.getId());
-                if (item.getCreatedAt() <= 0) {
-                    Long cAt = doc.getLong("createdAt");
-                    if (cAt != null) item.setCreatedAt(cAt);
-                }
-                long ts = PlatformSyncHelper.parseTimestampMs(item);
-                if (ts > 0 && ts <= lastCleared) continue;
+                try {
+                    if (!PlatformSyncHelper.doesNotificationMatchUser(doc, currentUser)) continue;
+                    NotificationItem item = PlatformSyncHelper.buildSafeNotificationItem(doc);
+                    if (item == null) continue;
+                    long ts = PlatformSyncHelper.parseTimestampMs(item);
+                    if (ts > 0 && ts <= lastCleared) continue;
 
-                String dedupKey = item.getAnnouncementId() != null && !item.getAnnouncementId().trim().isEmpty()
-                        ? item.getAnnouncementId().trim() : item.getId();
-                if (!deduped.containsKey(dedupKey)) {
-                    item.setRead(readIds.contains(dedupKey) || readIds.contains(item.getId()));
-                    deduped.put(dedupKey, item);
+                    String dedupKey = item.getAnnouncementId() != null && !item.getAnnouncementId().trim().isEmpty()
+                            ? item.getAnnouncementId().trim() : item.getId();
+                    if (dedupKey != null && !deduped.containsKey(dedupKey)) {
+                        item.setRead(readIds.contains(dedupKey) || (item.getId() != null && readIds.contains(item.getId())));
+                        deduped.put(dedupKey, item);
+                    }
+                } catch (Exception ignored) {
+                    // Never allow one malformed document to crash the Notification Center
                 }
             }
 
