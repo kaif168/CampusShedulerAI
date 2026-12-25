@@ -187,4 +187,8 @@ public class FirebaseHelper {
     public static CollectionReference getUserRegistrationRequestsRef() {
         return getFirestore().collection("user_registration_requests");
     }
+
+    public static CollectionReference getMedicalAttendanceClaimsRef() {
+        return getFirestore().collection("medicalAttendanceClaims");
+    }
 }

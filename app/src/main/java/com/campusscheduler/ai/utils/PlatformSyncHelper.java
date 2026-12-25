@@ -151,6 +151,9 @@ public class PlatformSyncHelper {
         item.setRecipientRole(safeString(doc, "recipientRole"));
         item.setSenderRole(safeString(doc, "senderRole", "publishedByRole"));
         item.setSenderName(safeString(doc, "senderName", "publishedByName", "publishedByEmail"));
+        item.setTargetType(safeString(doc, "targetType"));
+        item.setTargetId(safeString(doc, "targetId"));
+        item.setTargetRoute(safeString(doc, "targetRoute"));
         List<String> targetColleges = safeStringList(doc, "targetCollegeIds");
         if (!targetColleges.isEmpty()) item.setTargetCollegeIds(targetColleges);
         List<String> targetRoles = safeStringList(doc, "targetRoles");
@@ -1015,5 +1018,392 @@ public class PlatformSyncHelper {
             return idMatch || nameMatch;
         }
         return true;
+    }
+
+    // =========================================================================
+    // STUDENT MEDICAL ATTENDANCE CLAIM HELPERS (Shared with Website)
+    // =========================================================================
+
+    public static final double MEDICAL_LOW_ATTENDANCE_THRESHOLD = 75.0;
+    public static final long MAX_MEDICAL_ATTACHMENT_BYTES = 5L * 1024L * 1024L;
+
+    public static class MedicalAttendanceSummary {
+        public double overallPct;
+        public int totalClasses;
+        public int attended;
+        public int absent;
+        public boolean hasAnyLowSubject;
+        public List<String> lowSubjects = new ArrayList<>();
+        public List<String> allSubjects = new ArrayList<>();
+    }
+
+    public static MedicalAttendanceSummary computeStudentAttendanceSummary(
+            List<com.campusscheduler.ai.models.AttendanceRecord> records,
+            double threshold
+    ) {
+        MedicalAttendanceSummary summary = new MedicalAttendanceSummary();
+        if (records == null || records.isEmpty()) {
+            summary.overallPct = 100.0;
+            return summary;
+        }
+        Map<String, int[]> map = new LinkedHashMap<>();
+        int totalAttended = 0;
+        for (com.campusscheduler.ai.models.AttendanceRecord r : records) {
+            if (r == null) continue;
+            String sub = r.getSubjectName() != null && !r.getSubjectName().trim().isEmpty()
+                    ? r.getSubjectName().trim() : "General Coursework";
+            int[] stats = map.get(sub);
+            if (stats == null) {
+                stats = new int[]{0, 0};
+                map.put(sub, stats);
+            }
+            stats[1]++;
+            boolean isPres = r.isPresent() || "PRESENT".equalsIgnoreCase(r.getStatus());
+            if (isPres) {
+                stats[0]++;
+                totalAttended++;
+            }
+        }
+        summary.totalClasses = records.size();
+        summary.attended = totalAttended;
+        summary.absent = Math.max(0, summary.totalClasses - summary.attended);
+        summary.overallPct = summary.totalClasses > 0 ? Math.round((summary.attended * 1000.0) / summary.totalClasses) / 10.0 : 100.0;
+
+        for (Map.Entry<String, int[]> entry : map.entrySet()) {
+            String subName = entry.getKey();
+            int att = entry.getValue()[0];
+            int tot = entry.getValue()[1];
+            double pct = tot > 0 ? Math.round((att * 1000.0) / tot) / 10.0 : 100.0;
+            summary.allSubjects.add(subName);
+            if (tot > 0 && pct < threshold) {
+                summary.lowSubjects.add(subName);
+            }
+        }
+        summary.hasAnyLowSubject = !summary.lowSubjects.isEmpty() || (summary.totalClasses > 0 && summary.overallPct < threshold);
+        return summary;
+    }
+
+    public static String validateMedicalClaimFields(
+            String reason,
+            boolean hospitalized,
+            String hospitalName,
+            String admissionDate,
+            String dischargeDate,
+            String absenceStartDate,
+            String absenceEndDate,
+            String returnDate,
+            int newAttachmentCount,
+            int existingAttachmentCount,
+            List<String> fileNames,
+            List<String> mimeTypes,
+            List<Long> fileSizes
+    ) {
+        if (reason == null || reason.trim().isEmpty()) {
+            return "Please enter the reason for absence / illness description.";
+        }
+        if (absenceStartDate == null || absenceStartDate.trim().isEmpty()
+                || absenceEndDate == null || absenceEndDate.trim().isEmpty()) {
+            return "College absence start date and end date are required.";
+        }
+        if (absenceEndDate.trim().compareTo(absenceStartDate.trim()) < 0) {
+            return "College absence end date cannot be earlier than the absence start date.";
+        }
+        if (returnDate == null || returnDate.trim().isEmpty()) {
+            return "Please enter the date you returned or expect to return to college.";
+        }
+        if (returnDate.trim().compareTo(absenceEndDate.trim()) < 0) {
+            return "College return date cannot be earlier than the absence end date.";
+        }
+        if (hospitalized) {
+            if (hospitalName == null || hospitalName.trim().isEmpty()) {
+                return "Hospital or clinic name is required when hospitalized is checked.";
+            }
+            if (admissionDate == null || admissionDate.trim().isEmpty()
+                    || dischargeDate == null || dischargeDate.trim().isEmpty()) {
+                return "Hospital admission date and discharge date are required for hospitalized cases.";
+            }
+            if (dischargeDate.trim().compareTo(admissionDate.trim()) < 0) {
+                return "Hospital discharge date cannot be earlier than admission date.";
+            }
+        }
+        int totalFiles = newAttachmentCount + existingAttachmentCount;
+        if (totalFiles == 0) {
+            return "Please attach at least one medical report (JPG, PNG, or PDF).";
+        }
+        if (totalFiles > 5) {
+            return "You can attach up to 5 medical report files per claim.";
+        }
+        for (int i = 0; i < newAttachmentCount; i++) {
+            String fName = fileNames != null && i < fileNames.size() && fileNames.get(i) != null ? fileNames.get(i) : "report";
+            String mime = mimeTypes != null && i < mimeTypes.size() && mimeTypes.get(i) != null ? mimeTypes.get(i).toLowerCase(Locale.ROOT) : "";
+            long sz = fileSizes != null && i < fileSizes.size() ? fileSizes.get(i) : 0L;
+            String ext = "";
+            int dot = fName.lastIndexOf('.');
+            if (dot >= 0 && dot < fName.length() - 1) ext = fName.substring(dot + 1).toLowerCase(Locale.ROOT);
+            boolean mimeOk = "image/jpeg".equals(mime) || "image/jpg".equals(mime) || "image/png".equals(mime)
+                    || "application/pdf".equals(mime)
+                    || "jpg".equals(ext) || "jpeg".equals(ext) || "png".equals(ext) || "pdf".equals(ext);
+            if (!mimeOk) {
+                return "Unsupported file \"" + fName + "\". Only JPG, PNG, and PDF files are allowed.";
+            }
+            if (sz > MAX_MEDICAL_ATTACHMENT_BYTES) {
+                return "File \"" + fName + "\" exceeds the 5 MB per-file limit.";
+            }
+        }
+        return null;
+    }
+
+    public static class ClassTeacherResolution {
+        public boolean mapped;
+        public String classTeacherUid = "";
+        public String classTeacherFacultyId = "";
+        public String classTeacherName = "";
+        public String classTeacherEmail = "";
+        public String source = "NONE";
+        public String reasonIfMissing = "";
+    }
+
+    public interface ClassTeacherCallback {
+        void onResolved(ClassTeacherResolution res);
+    }
+
+    private static String cleanTeacherNameForMatch(String raw) {
+        if (raw == null) return "";
+        return raw.replaceFirst("(?i)^(dr\\.|prof\\.|mr\\.|mrs\\.|ms\\.)\\s*", "")
+                .trim()
+                .toLowerCase(Locale.ROOT);
+    }
+
+    public static void resolveAssignedClassTeacher(
+            String collegeId,
+            String departmentId,
+            int semester,
+            String section,
+            ClassTeacherCallback callback
+    ) {
+        ClassTeacherResolution missing = new ClassTeacherResolution();
+        String colId = collegeId != null ? collegeId.trim() : "";
+        String deptId = departmentId != null ? departmentId.trim() : "";
+        String normSec = normalizeSection(section);
+
+        if (colId.isEmpty() || semester <= 0 || normSec.isEmpty()) {
+            missing.reasonIfMissing = "Student cohort information (college, semester, or section) is incomplete.";
+            if (callback != null) callback.onResolved(missing);
+            return;
+        }
+
+        Task<QuerySnapshot> secTask = FirebaseHelper.getSectionsRef().whereEqualTo("collegeId", colId).get();
+        Task<QuerySnapshot> ttTask = FirebaseHelper.getTimetablesRef().whereEqualTo("collegeId", colId).get();
+        Task<QuerySnapshot> facTask = FirebaseHelper.getFacultyRef().whereEqualTo("collegeId", colId).get();
+        Task<QuerySnapshot> usrTask = FirebaseHelper.getUsersRef().whereEqualTo("collegeId", colId).get();
+
+        Tasks.whenAllComplete(secTask, ttTask, facTask, usrTask).addOnCompleteListener(all -> {
+            List<DocumentSnapshot> secDocs = (secTask.isSuccessful() && secTask.getResult() != null) ? secTask.getResult().getDocuments() : Collections.emptyList();
+            List<DocumentSnapshot> ttDocs = (ttTask.isSuccessful() && ttTask.getResult() != null) ? ttTask.getResult().getDocuments() : Collections.emptyList();
+            List<DocumentSnapshot> facDocs = (facTask.isSuccessful() && facTask.getResult() != null) ? facTask.getResult().getDocuments() : Collections.emptyList();
+            List<DocumentSnapshot> usrDocs = (usrTask.isSuccessful() && usrTask.getResult() != null) ? usrTask.getResult().getDocuments() : Collections.emptyList();
+
+            List<DocumentSnapshot> teacherUsers = new ArrayList<>();
+            for (DocumentSnapshot u : usrDocs) {
+                String r = normalizeRole(safeString(u, "role"));
+                boolean active = !Boolean.FALSE.equals(u.getBoolean("active")) && !Boolean.TRUE.equals(u.getBoolean("deleted"));
+                if ("TEACHER".equals(r) && active) {
+                    teacherUsers.add(u);
+                }
+            }
+
+            // Priority 1: Explicit mapping on Section
+            for (DocumentSnapshot s : secDocs) {
+                Object rawSem = s.get("semester");
+                if (rawSem == null) rawSem = s.get("semesterNumber");
+                if (rawSem == null) rawSem = s.get("semesterId");
+                int sSem = extractSemesterNumber(rawSem);
+                String sSec = normalizeSection(safeString(s, "sectionName", "section"));
+                String sDept = safeString(s, "departmentId");
+                boolean deptOk = deptId.isEmpty() || sDept == null || sDept.isEmpty() || deptId.equalsIgnoreCase(sDept);
+                if (sSem == semester && sSec.equals(normSec) && deptOk) {
+                    String ctUid = safeString(s, "classTeacherUid", "classTeacherId");
+                    String ctName = safeString(s, "classTeacherName");
+                    if (ctUid != null || ctName != null) {
+                        ClassTeacherResolution res = matchTeacherIdentity(ctUid, ctName, "SECTION", teacherUsers, facDocs);
+                        if (res.mapped) {
+                            if (callback != null) callback.onResolved(res);
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // Priority 2: Published Timetable fallback (sorted newest first)
+            List<DocumentSnapshot> matchedTts = new ArrayList<>();
+            for (DocumentSnapshot tt : ttDocs) {
+                int tSem = extractSemesterNumber(tt.get("semester"));
+                String tSec = normalizeSection(safeString(tt, "section"));
+                String tDept = safeString(tt, "departmentId");
+                boolean deptOk = deptId.isEmpty() || tDept == null || tDept.isEmpty() || deptId.equalsIgnoreCase(tDept);
+                if (tSem == semester && tSec.equals(normSec) && deptOk) {
+                    matchedTts.add(tt);
+                }
+            }
+            Collections.sort(matchedTts, (a, b) -> Long.compare(
+                    Math.max(safeLong(b, "publishedAt"), safeLong(b, "createdAt")),
+                    Math.max(safeLong(a, "publishedAt"), safeLong(a, "createdAt"))
+            ));
+            for (DocumentSnapshot tt : matchedTts) {
+                String ctId = safeString(tt, "classTeacherId");
+                String ctName = safeString(tt, "classTeacherName");
+                if (ctId != null || ctName != null) {
+                    ClassTeacherResolution res = matchTeacherIdentity(ctId, ctName, "TIMETABLE", teacherUsers, facDocs);
+                    if (res.mapped) {
+                        if (callback != null) callback.onResolved(res);
+                        return;
+                    }
+                }
+            }
+
+            missing.reasonIfMissing = "No active class teacher with a linked Firebase account is assigned for Semester "
+                    + semester + " Section " + normSec + ". Your College Administrator has been notified to configure the Class Teacher mapping.";
+            if (callback != null) callback.onResolved(missing);
+        });
+    }
+
+    private static ClassTeacherResolution matchTeacherIdentity(
+            String rawUidOrId,
+            String rawName,
+            String source,
+            List<DocumentSnapshot> teacherUsers,
+            List<DocumentSnapshot> facDocs
+    ) {
+        ClassTeacherResolution res = new ClassTeacherResolution();
+        String idVal = rawUidOrId != null ? rawUidOrId.trim() : "";
+        String cleanName = cleanTeacherNameForMatch(rawName);
+
+        if (!idVal.isEmpty()) {
+            for (DocumentSnapshot u : teacherUsers) {
+                String uid = u.getId();
+                String facId = safeString(u, "facultyId");
+                if (idVal.equals(uid) || idVal.equals(safeString(u, "uid")) || (facId != null && idVal.equals(facId))) {
+                    res.mapped = true;
+                    res.classTeacherUid = uid;
+                    res.classTeacherFacultyId = facId != null ? facId : idVal;
+                    res.classTeacherName = safeString(u, "name") != null ? safeString(u, "name") : (rawName != null ? rawName : "Assigned Class Teacher");
+                    res.classTeacherEmail = safeString(u, "email") != null ? safeString(u, "email") : "";
+                    res.source = source;
+                    return res;
+                }
+            }
+            for (DocumentSnapshot f : facDocs) {
+                String fid = f.getId();
+                String fuid = safeString(f, "uid");
+                if (idVal.equals(fid) || (fuid != null && idVal.equals(fuid))) {
+                    String fName = cleanTeacherNameForMatch(safeString(f, "name"));
+                    String fEmail = safeString(f, "email");
+                    for (DocumentSnapshot u : teacherUsers) {
+                        boolean uidMatch = fuid != null && !fuid.isEmpty() && fuid.equals(u.getId());
+                        boolean emailMatch = fEmail != null && !fEmail.isEmpty() && fEmail.equalsIgnoreCase(safeString(u, "email"));
+                        boolean nameMatch = !fName.isEmpty() && fName.equals(cleanTeacherNameForMatch(safeString(u, "name")));
+                        if (uidMatch || emailMatch || nameMatch) {
+                            res.mapped = true;
+                            res.classTeacherUid = u.getId();
+                            res.classTeacherFacultyId = fid;
+                            res.classTeacherName = safeString(u, "name") != null ? safeString(u, "name") : (safeString(f, "name") != null ? safeString(f, "name") : "Assigned Class Teacher");
+                            res.classTeacherEmail = safeString(u, "email") != null ? safeString(u, "email") : (fEmail != null ? fEmail : "");
+                            res.source = source;
+                            return res;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!cleanName.isEmpty()) {
+            for (DocumentSnapshot u : teacherUsers) {
+                if (cleanName.equals(cleanTeacherNameForMatch(safeString(u, "name")))) {
+                    res.mapped = true;
+                    res.classTeacherUid = u.getId();
+                    res.classTeacherFacultyId = safeString(u, "facultyId") != null ? safeString(u, "facultyId") : "";
+                    res.classTeacherName = safeString(u, "name") != null ? safeString(u, "name") : rawName;
+                    res.classTeacherEmail = safeString(u, "email") != null ? safeString(u, "email") : "";
+                    res.source = source;
+                    return res;
+                }
+            }
+        }
+        return res;
+    }
+
+    public static void notifyAdminMissingClassTeacher(
+            String collegeId,
+            String studentName,
+            String usn,
+            String departmentId,
+            int semester,
+            String section
+    ) {
+        if (collegeId == null || collegeId.trim().isEmpty()) return;
+        long now = System.currentTimeMillis();
+        String dayStamp = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(now));
+        String safeSec = normalizeSection(section);
+        if (safeSec.isEmpty()) safeSec = "A";
+        String notifId = ("NOTIF_CT_MISS_" + collegeId.trim() + "_S" + semester + "_" + safeSec + "_" + dayStamp);
+        if (notifId.length() > 120) notifId = notifId.substring(0, 120);
+
+        Map<String, Object> doc = new HashMap<>();
+        doc.put("id", notifId);
+        doc.put("collegeId", collegeId.trim());
+        doc.put("targetCollegeIds", Collections.singletonList(collegeId.trim()));
+        doc.put("departmentId", departmentId != null ? departmentId.trim() : "");
+        doc.put("title", "Class Teacher Mapping Missing (Sem " + semester + " Sec " + safeSec + ")");
+        doc.put("message", (studentName != null ? studentName : "Student")
+                + (usn != null && !usn.isEmpty() ? " (" + usn + ")" : "")
+                + " attempted to submit a Medical Attendance Claim for Semester " + semester + " Section " + safeSec
+                + ", but no Class Teacher is assigned with an active UID. Open Section Management to assign a Class Teacher.");
+        doc.put("type", "IMPORTANT");
+        doc.put("category", "IMPORTANT");
+        doc.put("recipientRole", "COLLEGE_ADMIN");
+        doc.put("targetRoles", Collections.singletonList("COLLEGE_ADMIN"));
+        doc.put("targetType", "CLASS_TEACHER_MAPPING");
+        doc.put("targetRoute", "/admin/academic-structure");
+        doc.put("senderRole", "SYSTEM");
+        doc.put("senderName", "Medical Claim Router");
+        doc.put("createdAt", now);
+        doc.put("timestamp", String.valueOf(now));
+        FirebaseHelper.getNotificationsRef().document(notifId).set(doc, SetOptions.merge());
+    }
+
+    public static void sendMedicalClaimTargetedNotification(
+            String collegeId,
+            String targetUserUid,
+            String recipientRole,
+            String title,
+            String message,
+            String category,
+            String claimId,
+            String targetRoute,
+            String senderRole,
+            String senderName
+    ) {
+        if (targetUserUid == null || targetUserUid.trim().isEmpty()) return;
+        long now = System.currentTimeMillis();
+        String notifId = "NOTIF_MED_" + now + "_" + Math.abs(targetUserUid.hashCode() % 10000);
+        Map<String, Object> doc = new HashMap<>();
+        doc.put("id", notifId);
+        doc.put("collegeId", collegeId != null ? collegeId.trim() : "");
+        doc.put("targetCollegeIds", Collections.singletonList(collegeId != null ? collegeId.trim() : ""));
+        doc.put("targetUserUid", targetUserUid.trim());
+        doc.put("recipientRole", recipientRole);
+        doc.put("targetRoles", Collections.singletonList(recipientRole));
+        doc.put("title", title);
+        doc.put("message", message);
+        doc.put("type", category);
+        doc.put("category", category);
+        doc.put("targetType", "MEDICAL_CLAIM");
+        doc.put("targetId", claimId);
+        doc.put("targetRoute", targetRoute);
+        doc.put("senderRole", senderRole);
+        doc.put("senderName", senderName);
+        doc.put("createdAt", now);
+        doc.put("timestamp", String.valueOf(now));
+        FirebaseHelper.getNotificationsRef().document(notifId).set(doc);
     }
 }

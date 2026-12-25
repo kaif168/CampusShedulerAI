@@ -45,6 +45,7 @@ public class StudentManagementActivity extends AppCompatActivity {
     private List<Student> allStudentList = new ArrayList<>();
     private List<Student> filteredStudentList = new ArrayList<>();
     private List<String> displayStrings = new ArrayList<>();
+    private final java.util.Map<String, String> sectionClassTeacherMap = new java.util.HashMap<>();
     private ArrayAdapter<String> adapter;
     private User currentUser;
     private String selectedSemesterFilter = "All Semesters";
@@ -191,7 +192,24 @@ public class StudentManagementActivity extends AppCompatActivity {
                             }
                         }
                     }
-                    applySemesterFilter();
+                    FirebaseHelper.getSectionsRef().whereEqualTo("collegeId", collegeId).get()
+                            .addOnSuccessListener(secSnap -> {
+                                sectionClassTeacherMap.clear();
+                                if (secSnap != null) {
+                                    for (DocumentSnapshot sd : secSnap.getDocuments()) {
+                                        int sSem = com.campusscheduler.ai.utils.PlatformSyncHelper.extractSemesterNumber(sd.get("semester"));
+                                        if (sSem <= 0) sSem = com.campusscheduler.ai.utils.PlatformSyncHelper.extractSemesterNumber(sd.get("semesterNumber"));
+                                        String sSec = com.campusscheduler.ai.utils.PlatformSyncHelper.normalizeSection(
+                                                com.campusscheduler.ai.utils.PlatformSyncHelper.safeString(sd, "sectionName", "section"));
+                                        String ctName = com.campusscheduler.ai.utils.PlatformSyncHelper.safeString(sd, "classTeacherName");
+                                        if (sSem > 0 && !sSec.isEmpty() && ctName != null && !ctName.isEmpty()) {
+                                            sectionClassTeacherMap.put(sSem + "_" + sSec, ctName);
+                                        }
+                                    }
+                                }
+                                applySemesterFilter();
+                            })
+                            .addOnFailureListener(e -> applySemesterFilter());
                 })
                 .addOnFailureListener(e -> {
                     Toast.makeText(this, "Failed to load students: " + e.getMessage(), Toast.LENGTH_SHORT).show();
@@ -225,9 +243,13 @@ public class StudentManagementActivity extends AppCompatActivity {
 
                 boolean isProvisioned = s.getUid() != null && !s.getUid().isEmpty() && !s.getUid().startsWith("UID_STU_");
                 String badge = isProvisioned ? " [AUTH ACTIVE]" : " [PENDING AUTH]";
+                String secNorm = com.campusscheduler.ai.utils.PlatformSyncHelper.normalizeSection(s.getSection());
+                if (secNorm.isEmpty()) secNorm = "A";
+                String ctName = sectionClassTeacherMap.get(s.getSemester() + "_" + secNorm);
+                String ctInfo = ctName != null ? " • Class Teacher: " + ctName : " • Class Teacher: Unassigned";
 
                 String display = s.getUsn() + " - " + s.getName() + " (Sem " + s.getSemester() +
-                        "-" + (s.getSection() != null ? s.getSection() : "A") + ")" + badge;
+                        "-" + (s.getSection() != null ? s.getSection() : "A") + ")" + badge + ctInfo;
                 displayStrings.add(display);
             }
         }

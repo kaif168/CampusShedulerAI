@@ -78,6 +78,11 @@
                 android:title="Attendance Register &amp; Audit" />
 
             <item
+                android:id="@+id/nav_admin_medical_claims"
+                android:icon="@android:drawable/ic_menu_add"
+                android:title="Medical Attendance Claims" />
+
+            <item
                 android:id="@+id/nav_teacher_substitution"
                 android:icon="@android:drawable/ic_menu_manage"
                 android:title="Teacher Substitution" />

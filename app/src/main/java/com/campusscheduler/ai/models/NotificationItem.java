@@ -23,6 +23,9 @@ public class NotificationItem implements Serializable {
     private List<String> customUserEmails;
     private String senderRole;
     private String senderName;
+    private String targetType;
+    private String targetId;
+    private String targetRoute;
     private String timestamp;
     private long createdAt;
 
@@ -119,4 +122,13 @@ public class NotificationItem implements Serializable {
     public boolean isRead() { return read; }
     @Exclude
     public void setRead(boolean read) { this.read = read; }
+
+    public String getTargetType() { return targetType; }
+    public void setTargetType(String targetType) { this.targetType = targetType; }
+
+    public String getTargetId() { return targetId; }
+    public void setTargetId(String targetId) { this.targetId = targetId; }
+
+    public String getTargetRoute() { return targetRoute; }
+    public void setTargetRoute(String targetRoute) { this.targetRoute = targetRoute; }
 }

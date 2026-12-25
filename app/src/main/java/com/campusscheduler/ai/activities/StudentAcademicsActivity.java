@@ -78,6 +78,15 @@ public class StudentAcademicsActivity extends AppCompatActivity {
         progressBar = findViewById(R.id.progressBar);
         rvSubjectAttendance = findViewById(R.id.rvSubjectAttendance);
 
+        android.widget.Button btnOpenMed = findViewById(R.id.btnOpenMedicalClaim);
+        if (btnOpenMed != null) {
+            btnOpenMed.setOnClickListener(v -> {
+                Intent medIntent = new Intent(this, MedicalAttendanceClaimActivity.class);
+                medIntent.putExtra(MedicalAttendanceClaimActivity.EXTRA_MODE, MedicalAttendanceClaimActivity.MODE_STUDENT);
+                startActivity(medIntent);
+            });
+        }
+
         if (btnBack != null) btnBack.setOnClickListener(v -> finish());
 
         if (spinnerSemester != null) {

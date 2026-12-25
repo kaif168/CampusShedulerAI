@@ -3,6 +3,7 @@ package com.campusscheduler.ai;
 import com.campusscheduler.ai.engine.Chromosome;
 import com.campusscheduler.ai.engine.Gene;
 import com.campusscheduler.ai.engine.GeneticAlgorithm;
+import com.campusscheduler.ai.models.AttendanceRecord;
 import com.campusscheduler.ai.models.ClassAssignment;
 import com.campusscheduler.ai.models.ClassSession;
 import com.campusscheduler.ai.models.Classroom;
@@ -22,6 +23,8 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -193,5 +196,102 @@ public class EngineAndSyncUnitTest {
 
         boolean detectedImpossibleBlock = !best.getUnschedulableConflicts().isEmpty() || best.getHardViolations() > 0;
         assertFalse("Impossible two-hour lab schedule on single Saturday half-day must report conflict/violations", !detectedImpossibleBlock);
+    }
+
+    @Test
+    public void medicalClaimSingleSubjectLowAttendanceAndValidationRules() {
+        List<AttendanceRecord> records = new ArrayList<>();
+        for (int i = 0; i < 9; i++) {
+            AttendanceRecord r = new AttendanceRecord();
+            r.setSubjectName("Operating Systems");
+            r.setPresent(true);
+            r.setStatus("PRESENT");
+            records.add(r);
+        }
+        AttendanceRecord osAbs = new AttendanceRecord();
+        osAbs.setSubjectName("Operating Systems");
+        osAbs.setPresent(false);
+        osAbs.setStatus("ABSENT");
+        records.add(osAbs);
+
+        for (int i = 0; i < 3; i++) {
+            AttendanceRecord r = new AttendanceRecord();
+            r.setSubjectName("Compiler Design");
+            r.setPresent(true);
+            r.setStatus("PRESENT");
+            records.add(r);
+        }
+        for (int i = 0; i < 2; i++) {
+            AttendanceRecord r = new AttendanceRecord();
+            r.setSubjectName("Compiler Design");
+            r.setPresent(false);
+            r.setStatus("ABSENT");
+            records.add(r);
+        }
+
+        PlatformSyncHelper.MedicalAttendanceSummary sum =
+                PlatformSyncHelper.computeStudentAttendanceSummary(records, 75.0);
+        assertEquals(80.0, sum.overallPct, 0.01);
+        assertTrue("Single low subject (<75%) must flag hasAnyLowSubject even when overall >=75%", sum.hasAnyLowSubject);
+        assertEquals(Collections.singletonList("Compiler Design"), sum.lowSubjects);
+
+        // Non-hospitalized valid claim (no admission/discharge date required)
+        String okMsg = PlatformSyncHelper.validateMedicalClaimFields(
+                "High viral fever", false, "", "", "",
+                "2026-10-14", "2026-10-15", "2026-10-16",
+                1, 0,
+                Collections.singletonList("doctor_note.pdf"),
+                Collections.singletonList("application/pdf"),
+                Collections.singletonList(102400L)
+        );
+        assertNull("Valid non-hospitalized claim should pass without admission/discharge dates", okMsg);
+
+        // End date before start date must fail
+        assertNotNull(PlatformSyncHelper.validateMedicalClaimFields(
+                "Fever", false, "", "", "",
+                "2026-10-16", "2026-10-14", "2026-10-17",
+                1, 0,
+                Collections.singletonList("note.jpg"),
+                Collections.singletonList("image/jpeg"),
+                Collections.singletonList(50000L)
+        ));
+
+        // Return date before absence end date must fail
+        assertNotNull(PlatformSyncHelper.validateMedicalClaimFields(
+                "Fever", false, "", "", "",
+                "2026-10-14", "2026-10-16", "2026-10-15",
+                1, 0,
+                Collections.singletonList("note.jpg"),
+                Collections.singletonList("image/jpeg"),
+                Collections.singletonList(50000L)
+        ));
+
+        // Hospitalized discharge before admission must fail
+        assertNotNull(PlatformSyncHelper.validateMedicalClaimFields(
+                "Hospital fever", true, "Apollo Clinic", "2026-10-15", "2026-10-14",
+                "2026-10-14", "2026-10-16", "2026-10-17",
+                1, 0,
+                Collections.singletonList("discharge.pdf"),
+                Collections.singletonList("application/pdf"),
+                Collections.singletonList(50000L)
+        ));
+
+        // Disallowed MIME type and oversized (>5MB) must fail
+        assertNotNull(PlatformSyncHelper.validateMedicalClaimFields(
+                "Fever", false, "", "", "",
+                "2026-10-14", "2026-10-15", "2026-10-16",
+                1, 0,
+                Collections.singletonList("notes.txt"),
+                Collections.singletonList("text/plain"),
+                Collections.singletonList(1024L)
+        ));
+        assertNotNull(PlatformSyncHelper.validateMedicalClaimFields(
+                "Fever", false, "", "", "",
+                "2026-10-14", "2026-10-15", "2026-10-16",
+                1, 0,
+                Collections.singletonList("scan.png"),
+                Collections.singletonList("image/png"),
+                Collections.singletonList(6L * 1024L * 1024L)
+        ));
     }
 }

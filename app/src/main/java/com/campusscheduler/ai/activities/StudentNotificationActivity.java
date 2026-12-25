@@ -151,9 +151,12 @@ public class StudentNotificationActivity extends AppCompatActivity {
 
     private Class<?> resolveTargetDestination(NotificationItem item) {
         if (item == null) return null;
+        String tType = item.getTargetType() != null ? item.getTargetType().toUpperCase(java.util.Locale.ROOT) : "";
         String text = ((item.getType() != null ? item.getType() : "") + " "
                 + (item.getTitle() != null ? item.getTitle() : "")).toLowerCase(java.util.Locale.ROOT);
         String role = PlatformSyncHelper.normalizeRole(currentUser != null ? currentUser.getRole() : "");
+        if ("MEDICAL_CLAIM".equals(tType) || text.contains("medical")) return MedicalAttendanceClaimActivity.class;
+        if ("CLASS_TEACHER_MAPPING".equals(tType) && "COLLEGE_ADMIN".equals(role)) return SectionActivity.class;
         if (text.contains("feedback")) return FeedbackSupportActivity.class;
         if (text.contains("profile")) return ProfileChangeRequestActivity.class;
         if (text.contains("registration") && "COLLEGE_ADMIN".equals(role)) return AdminRegistrationRequestsActivity.class;
@@ -185,6 +188,17 @@ public class StudentNotificationActivity extends AppCompatActivity {
                     String titleLower = item.getTitle() != null ? item.getTitle().toLowerCase(java.util.Locale.ROOT) : "";
                     if (titleLower.contains("new ") || titleLower.contains("escalated")) {
                         intent.putExtra(FeedbackSupportActivity.EXTRA_MANAGE_MODE, true);
+                    }
+                } else if (targetDest == MedicalAttendanceClaimActivity.class) {
+                    if ("TEACHER".equals(role)) {
+                        intent.putExtra(MedicalAttendanceClaimActivity.EXTRA_MODE, MedicalAttendanceClaimActivity.MODE_TEACHER);
+                    } else if ("COLLEGE_ADMIN".equals(role) || "OFFICIAL_OWNER".equals(role)) {
+                        intent.putExtra(MedicalAttendanceClaimActivity.EXTRA_MODE, MedicalAttendanceClaimActivity.MODE_ADMIN);
+                    } else {
+                        intent.putExtra(MedicalAttendanceClaimActivity.EXTRA_MODE, MedicalAttendanceClaimActivity.MODE_STUDENT);
+                    }
+                    if (item.getTargetId() != null && !item.getTargetId().isEmpty()) {
+                        intent.putExtra(MedicalAttendanceClaimActivity.EXTRA_CLAIM_ID, item.getTargetId());
                     }
                 }
                 startActivity(intent);

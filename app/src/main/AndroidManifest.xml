@@ -366,6 +366,9 @@
         <activity
             android:name=".activities.AdminRegistrationRequestsActivity"
             android:exported="false" />
+        <activity
+            android:name=".activities.MedicalAttendanceClaimActivity"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

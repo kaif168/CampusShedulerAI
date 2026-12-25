@@ -690,6 +690,12 @@ public class AdminDashboardActivity extends AppCompatActivity
             showBulkImportChooserDialog();
         } else if (itemId == R.id.nav_attendance_audit) {
             openActivity(AdminAttendanceRegisterActivity.class);
+        } else if (itemId == R.id.nav_admin_medical_claims) {
+            Intent intent = new Intent(this, MedicalAttendanceClaimActivity.class);
+            intent.putExtra(MedicalAttendanceClaimActivity.EXTRA_MODE, MedicalAttendanceClaimActivity.MODE_ADMIN);
+            intent.putExtra("collegeId", resolvedCollegeId != null ? resolvedCollegeId
+                    : (currentUser != null ? currentUser.getCollegeId() : ""));
+            startActivity(intent);
         } else if (itemId == R.id.nav_teacher_substitution) {
             openActivity(TeacherLeaveActivity.class);
         } else if (itemId == R.id.nav_profile_change_requests) {

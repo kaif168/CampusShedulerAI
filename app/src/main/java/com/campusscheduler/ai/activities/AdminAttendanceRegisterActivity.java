@@ -101,6 +101,15 @@ public class AdminAttendanceRegisterActivity extends AppCompatActivity {
             btnGenerateRegister.setOnClickListener(v -> generateWorkingPeriodRegister());
         }
 
+        Button btnOpenMed = findViewById(R.id.btnOpenAdminMedicalClaims);
+        if (btnOpenMed != null) {
+            btnOpenMed.setOnClickListener(v -> {
+                android.content.Intent intent = new android.content.Intent(this, MedicalAttendanceClaimActivity.class);
+                intent.putExtra(MedicalAttendanceClaimActivity.EXTRA_MODE, MedicalAttendanceClaimActivity.MODE_ADMIN);
+                startActivity(intent);
+            });
+        }
+
         // Auto-generate on open
         generateWorkingPeriodRegister();
     }

@@ -2308,6 +2308,10 @@ public class TeacherDashboardActivity extends AppCompatActivity
             openActivity(FacultyWorkloadActivity.class);
         } else if (id == R.id.nav_teacher_attendance) {
             openActivity(TeacherAttendanceActivity.class);
+        } else if (id == R.id.nav_teacher_medical_claims) {
+            Intent medIntent = new Intent(this, MedicalAttendanceClaimActivity.class);
+            medIntent.putExtra(MedicalAttendanceClaimActivity.EXTRA_MODE, MedicalAttendanceClaimActivity.MODE_TEACHER);
+            startActivity(medIntent);
         } else if (id == R.id.nav_teacher_assignments) {
             openActivity(TeacherAssignmentActivity.class);
         } else if (id == R.id.nav_teacher_resources) {

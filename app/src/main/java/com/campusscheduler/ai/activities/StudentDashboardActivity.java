@@ -543,6 +543,10 @@ public class StudentDashboardActivity extends AppCompatActivity implements Navig
         int itemId = item.getItemId();
         if (itemId == R.id.nav_student_attendance) {
             openActivity(StudentAttendanceActivity.class);
+        } else if (itemId == R.id.nav_medical_claims) {
+            Intent intent = new Intent(this, MedicalAttendanceClaimActivity.class);
+            intent.putExtra(MedicalAttendanceClaimActivity.EXTRA_MODE, MedicalAttendanceClaimActivity.MODE_STUDENT);
+            startActivity(intent);
         } else if (itemId == R.id.nav_academics) {
             openActivity(StudentAcademicsActivity.class);
         } else if (itemId == R.id.nav_course_work) {

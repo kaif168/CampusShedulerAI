@@ -46,6 +46,14 @@ public class SectionActivity extends AppCompatActivity {
     private final List<Semester> semesterList =
             new ArrayList<>();
 
+    private static class TeacherOption {
+        String uid = "";
+        String facultyId = "";
+        String name = "";
+    }
+
+    private final List<TeacherOption> teacherOptions = new ArrayList<>();
+
     private User currentUser;
 
     private Spinner spinnerDepartment;
@@ -81,6 +89,7 @@ public class SectionActivity extends AppCompatActivity {
                 v -> showAddSectionDialog()
         );
 
+        loadTeachersForMapping();
         loadSections();
     }
 
@@ -138,9 +147,12 @@ public class SectionActivity extends AppCompatActivity {
 
                     String yearInfo = item.getAcademicYear() != null && !item.getAcademicYear().trim().isEmpty()
                             ? " (" + item.getAcademicYear() + ")" : "";
+                    String ctLabel = item.getClassTeacherName() != null && !item.getClassTeacherName().trim().isEmpty()
+                            ? " • Class Teacher: " + item.getClassTeacherName()
+                            : " • Class Teacher: Unassigned";
                     holder.setText(
                             R.id.tvSubtitle,
-                            "Semester " + item.getSemester() + yearInfo + " • Capacity: " + item.getStudentCount() + " Students"
+                            "Semester " + item.getSemester() + yearInfo + " • Capacity: " + item.getStudentCount() + " Students" + ctLabel
                     );
 
                     /*
@@ -267,6 +279,7 @@ public class SectionActivity extends AppCompatActivity {
                 .setTitle(name)
                 .setItems(
                         new String[]{
+                                "Assign / Change Class Teacher",
                                 "Delete Section",
                                 "Cancel"
                         },
@@ -274,12 +287,94 @@ public class SectionActivity extends AppCompatActivity {
 
                             if (which == 0) {
 
+                                showAssignClassTeacherDialog(section);
+
+                            } else if (which == 1) {
+
                                 confirmDeleteSection(
                                         section
                                 );
                             }
                         }
                 )
+                .show();
+    }
+
+    private void loadTeachersForMapping() {
+        String collegeId = (currentUser != null && currentUser.getCollegeId() != null && !currentUser.getCollegeId().trim().isEmpty())
+                ? currentUser.getCollegeId().trim() : LocalAuthManager.getSafeCollegeId(this, getIntent());
+        com.campusscheduler.ai.utils.FirebaseHelper.getUsersRef()
+                .whereEqualTo("collegeId", collegeId)
+                .get()
+                .addOnSuccessListener(snap -> {
+                    teacherOptions.clear();
+                    if (snap != null) {
+                        for (var doc : snap.getDocuments()) {
+                            String role = com.campusscheduler.ai.utils.PlatformSyncHelper.normalizeRole(doc.getString("role"));
+                            boolean active = !Boolean.FALSE.equals(doc.getBoolean("active")) && !Boolean.TRUE.equals(doc.getBoolean("deleted"));
+                            if ("TEACHER".equals(role) && active) {
+                                TeacherOption opt = new TeacherOption();
+                                opt.uid = doc.getId();
+                                opt.facultyId = doc.getString("facultyId") != null ? doc.getString("facultyId") : "";
+                                opt.name = doc.getString("name") != null ? doc.getString("name") : doc.getString("email");
+                                if (opt.name != null && !opt.name.trim().isEmpty()) {
+                                    teacherOptions.add(opt);
+                                }
+                            }
+                        }
+                    }
+                    java.util.Collections.sort(teacherOptions, (a, b) -> a.name.compareToIgnoreCase(b.name));
+                });
+    }
+
+    private void showAssignClassTeacherDialog(Section section) {
+        if (teacherOptions.isEmpty()) {
+            UIUtils.showToast(this, "No active Teachers with Firebase accounts found for this college.");
+            return;
+        }
+        List<String> labels = new ArrayList<>();
+        labels.add("-- Unassigned --");
+        int currentIdx = 0;
+        for (int i = 0; i < teacherOptions.size(); i++) {
+            TeacherOption t = teacherOptions.get(i);
+            labels.add(t.name);
+            if ((section.getClassTeacherUid() != null && section.getClassTeacherUid().equals(t.uid))
+                    || (section.getClassTeacherId() != null && section.getClassTeacherId().equals(t.uid))) {
+                currentIdx = i + 1;
+            }
+        }
+        Spinner spinner = new Spinner(this);
+        ArrayAdapter<String> spAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, labels);
+        spAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(spAdapter);
+        spinner.setSelection(currentIdx);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Assign Class Teacher • " + section.getSectionName())
+                .setView(spinner)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save Mapping", (d, w) -> {
+                    int pos = spinner.getSelectedItemPosition();
+                    java.util.Map<String, Object> updates = new java.util.HashMap<>();
+                    if (pos <= 0 || pos - 1 >= teacherOptions.size()) {
+                        updates.put("classTeacherUid", "");
+                        updates.put("classTeacherId", "");
+                        updates.put("classTeacherName", "");
+                    } else {
+                        TeacherOption chosen = teacherOptions.get(pos - 1);
+                        updates.put("classTeacherUid", chosen.uid);
+                        updates.put("classTeacherId", !chosen.facultyId.isEmpty() ? chosen.facultyId : chosen.uid);
+                        updates.put("classTeacherName", chosen.name);
+                    }
+                    com.campusscheduler.ai.utils.FirebaseHelper.getSectionsRef()
+                            .document(section.getId())
+                            .update(updates)
+                            .addOnSuccessListener(unused -> {
+                                UIUtils.showToast(this, "Class Teacher updated.");
+                                loadSections();
+                            })
+                            .addOnFailureListener(e -> UIUtils.showToast(this, "Failed: " + e.getMessage()));
+                })
                 .show();
     }
 

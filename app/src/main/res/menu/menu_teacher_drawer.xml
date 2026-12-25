@@ -36,6 +36,10 @@
                     android:icon="@android:drawable/ic_menu_edit"
                     android:title="Attendance" />
                 <item
+                    android:id="@+id/nav_teacher_medical_claims"
+                    android:icon="@android:drawable/ic_menu_add"
+                    android:title="Medical Attendance Claims" />
+                <item
                     android:id="@+id/nav_teacher_assignments"
                     android:icon="@android:drawable/ic_menu_set_as"
                     android:title="Assignments" />

@@ -13,6 +13,9 @@ public class Section implements Serializable {
     private String academicYear;
     private String sectionName;
     private int studentCount;
+    private String classTeacherId;
+    private String classTeacherUid;
+    private String classTeacherName;
 
     public Section() {}
 
@@ -70,4 +73,13 @@ public class Section implements Serializable {
 
     public int getCapacity() { return studentCount > 0 ? studentCount : 60; }
     public void setCapacity(int capacity) { this.studentCount = capacity; }
+
+    public String getClassTeacherId() { return classTeacherId; }
+    public void setClassTeacherId(String classTeacherId) { this.classTeacherId = classTeacherId; }
+
+    public String getClassTeacherUid() { return classTeacherUid; }
+    public void setClassTeacherUid(String classTeacherUid) { this.classTeacherUid = classTeacherUid; }
+
+    public String getClassTeacherName() { return classTeacherName; }
+    public void setClassTeacherName(String classTeacherName) { this.classTeacherName = classTeacherName; }
 }

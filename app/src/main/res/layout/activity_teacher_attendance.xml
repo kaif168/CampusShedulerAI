@@ -154,6 +154,17 @@
             android:textSize="11sp"
             android:textStyle="bold" />
 
+        <Button
+            android:id="@+id/btnOpenTeacherMedicalClaims"
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:layout_marginTop="6dp"
+            android:backgroundTint="#D97706"
+            android:text="Medical Attendance Claims (Class Teacher Verification)"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
     </LinearLayout>
 
     <!-- Audit Filter Bar (Visible in Audit Mode) -->

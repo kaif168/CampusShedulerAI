@@ -28,7 +28,8 @@ import java.util.Map;
 public class StudentAttendanceActivity extends AppCompatActivity {
 
     private ImageButton btnAttendanceBack;
-    private TextView tvOverallPercent, tvOverallSessions;
+    private Button btnOpenMedicalClaim;
+    private TextView tvOverallPercent, tvOverallSessions, tvMedicalClaimHint;
     private RecyclerView rvSubjectAttendance, rvAttendanceHistory;
     private List<StudentAttendanceAdapter.AttendanceItem> attendanceList = new ArrayList<>();
     private final List<AttendanceRecord> historyList = new ArrayList<>();
@@ -44,10 +45,20 @@ public class StudentAttendanceActivity extends AppCompatActivity {
         currentUser = LocalAuthManager.getCurrentLocalUser(this);
 
         btnAttendanceBack = findViewById(R.id.btnAttendanceBack);
+        btnOpenMedicalClaim = findViewById(R.id.btnOpenMedicalClaim);
         tvOverallPercent = findViewById(R.id.tvOverallPercent);
         tvOverallSessions = findViewById(R.id.tvOverallSessions);
+        tvMedicalClaimHint = findViewById(R.id.tvMedicalClaimHint);
         rvSubjectAttendance = findViewById(R.id.rvSubjectAttendance);
         rvAttendanceHistory = findViewById(R.id.rvAttendanceHistory);
+
+        if (btnOpenMedicalClaim != null) {
+            btnOpenMedicalClaim.setOnClickListener(v -> {
+                android.content.Intent intent = new android.content.Intent(this, MedicalAttendanceClaimActivity.class);
+                intent.putExtra(MedicalAttendanceClaimActivity.EXTRA_MODE, MedicalAttendanceClaimActivity.MODE_STUDENT);
+                startActivity(intent);
+            });
+        }
 
         if (btnAttendanceBack != null) {
             btnAttendanceBack.setOnClickListener(v -> finish());
@@ -147,14 +158,32 @@ public class StudentAttendanceActivity extends AppCompatActivity {
 
         double overallPct = grandTotal > 0 ? (grandAttended * 100.0) / grandTotal : 100.0;
         int grandAbsent = Math.max(0, grandTotal - grandAttended);
-        String standing = overallPct >= 75.0 ? "Regular" : "Low (<75%)";
+        List<String> lowSubs = new ArrayList<>();
+        for (StudentAttendanceAdapter.AttendanceItem item : attendanceList) {
+            if (item.total > 0 && item.percentage < 75.0) {
+                lowSubs.add(item.subjectName);
+            }
+        }
+        boolean anyLow = overallPct < 75.0 || !lowSubs.isEmpty();
+        String standing = !anyLow ? "Regular" : "Shortage Alert (<75%)";
 
         if (tvOverallPercent != null) {
             tvOverallPercent.setText(String.format("%.2f%% (%s)", overallPct, standing));
-            if (overallPct < 75.0) {
-                tvOverallPercent.setTextColor(0xFFC62828); // Red alert for shortage
+            if (anyLow) {
+                tvOverallPercent.setTextColor(0xFFC62828); // Red alert for shortage (overall or any single subject)
             } else {
                 tvOverallPercent.setTextColor(0xFF2E7D32); // Green good standing
+            }
+        }
+
+        if (tvMedicalClaimHint != null) {
+            if (!lowSubs.isEmpty()) {
+                tvMedicalClaimHint.setText("Low attendance (<75%) in: " + android.text.TextUtils.join(", ", lowSubs)
+                        + ". Submit a single medical claim directly to your Assigned Class Teacher.");
+            } else if (overallPct < 75.0) {
+                tvMedicalClaimHint.setText("Overall attendance is below 75%. Submit a medical claim directly to your Assigned Class Teacher.");
+            } else {
+                tvMedicalClaimHint.setText("Have documented medical absences? Submit a single claim directly to your Assigned Class Teacher.");
             }
         }
 

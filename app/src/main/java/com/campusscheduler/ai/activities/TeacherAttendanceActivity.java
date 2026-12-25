@@ -156,6 +156,16 @@ public class TeacherAttendanceActivity extends AppCompatActivity {
             btnOpenDateRegister.setOnClickListener(v -> showDateRangeConfigDialog());
         }
 
+        Button btnOpenMed = findViewById(R.id.btnOpenTeacherMedicalClaims);
+        if (btnOpenMed != null) {
+            btnOpenMed.setOnClickListener(v -> {
+                android.content.Intent medIntent = new android.content.Intent(this, MedicalAttendanceClaimActivity.class);
+                medIntent.putExtra(MedicalAttendanceClaimActivity.EXTRA_MODE,
+                        isAdmin ? MedicalAttendanceClaimActivity.MODE_ADMIN : MedicalAttendanceClaimActivity.MODE_TEACHER);
+                startActivity(medIntent);
+            });
+        }
+
         if (spClassSession != null) {
             spClassSession.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
                 @Override

@@ -366,6 +366,17 @@
 
             </LinearLayout>
 
+            <Button
+                android:id="@+id/btnOpenAdminMedicalClaims"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginBottom="10dp"
+                android:backgroundTint="#D97706"
+                android:text="Monitor Student Medical Attendance Claims"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
             <TextView
                 android:id="@+id/tvRegisterTitle"
                 android:layout_width="wrap_content"
