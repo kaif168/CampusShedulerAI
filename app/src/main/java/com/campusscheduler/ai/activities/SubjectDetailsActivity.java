@@ -216,9 +216,11 @@ public class SubjectDetailsActivity extends AppCompatActivity {
         displayList.clear();
         if (progressBar != null) progressBar.setVisibility(View.VISIBLE);
 
-        FirebaseHelper.getAssignmentsRef()
-                .whereEqualTo("subjectName", subjectName)
-                .get()
+        String collegeId = (currentUser != null && currentUser.getCollegeId() != null) ? currentUser.getCollegeId() : "";
+        com.google.firebase.firestore.Query q = !collegeId.isEmpty()
+                ? FirebaseHelper.getAssignmentsRef().whereEqualTo("collegeId", collegeId).whereEqualTo("subjectName", subjectName)
+                : FirebaseHelper.getAssignmentsRef().whereEqualTo("subjectName", subjectName);
+        q.get()
                 .addOnSuccessListener(querySnapshots -> {
                     if (progressBar != null) progressBar.setVisibility(View.GONE);
                     if (querySnapshots != null && !querySnapshots.isEmpty()) {
@@ -247,9 +249,11 @@ public class SubjectDetailsActivity extends AppCompatActivity {
         displayList.clear();
         if (progressBar != null) progressBar.setVisibility(View.VISIBLE);
 
-        FirebaseHelper.getResourcesRef()
-                .whereEqualTo("subjectName", subjectName)
-                .get()
+        String collegeId = (currentUser != null && currentUser.getCollegeId() != null) ? currentUser.getCollegeId() : "";
+        com.google.firebase.firestore.Query q = !collegeId.isEmpty()
+                ? FirebaseHelper.getResourcesRef().whereEqualTo("collegeId", collegeId).whereEqualTo("subjectName", subjectName)
+                : FirebaseHelper.getResourcesRef().whereEqualTo("subjectName", subjectName);
+        q.get()
                 .addOnSuccessListener(querySnapshots -> {
                     if (progressBar != null) progressBar.setVisibility(View.GONE);
                     if (querySnapshots != null && !querySnapshots.isEmpty()) {
@@ -278,9 +282,11 @@ public class SubjectDetailsActivity extends AppCompatActivity {
         displayList.clear();
         if (progressBar != null) progressBar.setVisibility(View.VISIBLE);
 
-        FirebaseHelper.getAssignmentsRef()
-                .whereEqualTo("subjectName", subjectName)
-                .get()
+        String collegeId = (currentUser != null && currentUser.getCollegeId() != null) ? currentUser.getCollegeId() : "";
+        com.google.firebase.firestore.Query q = !collegeId.isEmpty()
+                ? FirebaseHelper.getAssignmentsRef().whereEqualTo("collegeId", collegeId).whereEqualTo("subjectName", subjectName)
+                : FirebaseHelper.getAssignmentsRef().whereEqualTo("subjectName", subjectName);
+        q.get()
                 .addOnSuccessListener(querySnapshots -> {
                     if (progressBar != null) progressBar.setVisibility(View.GONE);
                     if (querySnapshots != null && !querySnapshots.isEmpty()) {
@@ -309,9 +315,11 @@ public class SubjectDetailsActivity extends AppCompatActivity {
         displayList.clear();
         if (progressBar != null) progressBar.setVisibility(View.VISIBLE);
 
-        FirebaseHelper.getQuizzesRef()
-                .whereEqualTo("subjectName", subjectName)
-                .get()
+        String collegeId = (currentUser != null && currentUser.getCollegeId() != null) ? currentUser.getCollegeId() : "";
+        com.google.firebase.firestore.Query fsQuery = !collegeId.isEmpty()
+                ? FirebaseHelper.getQuizzesRef().whereEqualTo("collegeId", collegeId).whereEqualTo("subjectName", subjectName)
+                : FirebaseHelper.getQuizzesRef().whereEqualTo("subjectName", subjectName);
+        fsQuery.get()
                 .addOnSuccessListener(querySnapshots -> {
                     if (progressBar != null) progressBar.setVisibility(View.GONE);
                     if (querySnapshots != null && !querySnapshots.isEmpty()) {
