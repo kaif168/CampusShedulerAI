@@ -148,11 +148,22 @@
             android:id="@+id/btnAddPlan"
             android:layout_width="match_parent"
             android:layout_height="46dp"
-            android:layout_marginBottom="10dp"
-            android:text="+ Create Subscription Plan"
+            android:layout_marginBottom="8dp"
+            android:text="+ Create Subscription Plan (Annual / Monthly)"
             android:textAllCaps="false"
             android:textStyle="bold"
             app:backgroundTint="#1565C0"
+            app:cornerRadius="10dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnShareSubscription"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginBottom="10dp"
+            android:text="Share Annual Plan / Send Ending Notice to Admin"
+            android:textAllCaps="false"
+            android:textStyle="bold"
+            app:backgroundTint="#E65100"
             app:cornerRadius="10dp" />
 
         <androidx.recyclerview.widget.RecyclerView

@@ -3,12 +3,15 @@ package com.campusscheduler.ai.activities;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -40,7 +43,7 @@ import java.util.Map;
 public class OwnerPaymentVerificationActivity extends AppCompatActivity {
 
     private ImageButton btnBack;
-    private MaterialButton btnTabPayments, btnTabPlans, btnTabSettings, btnAddPlan, btnUploadQr, btnResetQr, btnSaveSettings;
+    private MaterialButton btnTabPayments, btnTabPlans, btnTabSettings, btnAddPlan, btnShareSubscription, btnUploadQr, btnResetQr, btnSaveSettings;
     private ProgressBar progressBar;
     private LinearLayout panelPayments, panelPlans;
     private ScrollView panelSettings;
@@ -53,6 +56,7 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
     private String uploadedQrDataUrl = null;
     private final List<DocumentSnapshot> paymentDocs = new ArrayList<>();
     private final List<DocumentSnapshot> planDocs = new ArrayList<>();
+    private final List<DocumentSnapshot> collegeDocs = new ArrayList<>();
     private GenericAdapter<DocumentSnapshot> paymentsAdapter;
     private GenericAdapter<DocumentSnapshot> plansAdapter;
 
@@ -89,6 +93,7 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
         rvPayments = findViewById(R.id.rvPayments);
         rvPlans = findViewById(R.id.rvPlans);
         btnAddPlan = findViewById(R.id.btnAddPlan);
+        btnShareSubscription = findViewById(R.id.btnShareSubscription);
 
         ivOwnerQrPreview = findViewById(R.id.ivOwnerQrPreview);
         btnUploadQr = findViewById(R.id.btnUploadQr);
@@ -105,6 +110,7 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
         if (btnTabPlans != null) btnTabPlans.setOnClickListener(v -> switchTab(1));
         if (btnTabSettings != null) btnTabSettings.setOnClickListener(v -> switchTab(2));
         if (btnAddPlan != null) btnAddPlan.setOnClickListener(v -> showPlanEditorDialog(null));
+        if (btnShareSubscription != null) btnShareSubscription.setOnClickListener(v -> showShareOrExpiryDialog(null));
         if (btnUploadQr != null) btnUploadQr.setOnClickListener(v -> qrPickerLauncher.launch("image/*"));
         if (btnResetQr != null) btnResetQr.setOnClickListener(v -> {
             uploadedQrDataUrl = null;
@@ -117,6 +123,7 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
         loadPayments();
         loadPlans();
         loadSettings();
+        loadColleges();
     }
 
     private void switchTab(int idx) {
@@ -152,8 +159,18 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
             boolean act = !Boolean.FALSE.equals(doc.getBoolean("active"));
             holder.setText(R.id.tvTitle, (name != null ? name : "Plan") + " — ₹" + (amt != null ? amt.longValue() : 0) + " (" + (cycle != null ? cycle : "ANNUAL") + ")");
             holder.setText(R.id.tvSubtitle, (act ? "Active Plan" : "Disabled") + "  •  " +
-                    (doc.getString("description") != null ? doc.getString("description") : "Institutional Subscription"));
-            holder.itemView.setOnClickListener(v -> showPlanEditorDialog(doc));
+                    (doc.getString("description") != null ? doc.getString("description") : "Institutional Subscription") +
+                    "\n(Tap to Edit or Share with College Admin)");
+            holder.itemView.setOnClickListener(v -> {
+                String[] opts = {"Share Plan with College Admin(s)", "Edit Plan Details"};
+                new AlertDialog.Builder(this)
+                        .setTitle(name != null ? name : "Subscription Plan")
+                        .setItems(opts, (d, which) -> {
+                            if (which == 0) showShareOrExpiryDialog(doc);
+                            else showPlanEditorDialog(doc);
+                        })
+                        .show();
+            });
         }, R.layout.item_generic);
         rvPlans.setAdapter(plansAdapter);
     }
@@ -196,6 +213,17 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
             planDocs.clear();
             planDocs.addAll(snap.getDocuments());
             plansAdapter.notifyDataSetChanged();
+        });
+    }
+
+    private void loadColleges() {
+        FirebaseHelper.getCollegesRef().get().addOnSuccessListener(snap -> {
+            collegeDocs.clear();
+            for (DocumentSnapshot d : snap.getDocuments()) {
+                if (!Boolean.TRUE.equals(d.getBoolean("deleted"))) {
+                    collegeDocs.add(d);
+                }
+            }
         });
     }
 
@@ -293,12 +321,20 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
             batch.set(FirebaseHelper.getCollegeRegistrationsRef().document(regId), regUpd, SetOptions.merge());
         }
 
+        String inferredCycle = (planName != null && planName.toLowerCase().contains("month")) ? "MONTHLY"
+                : (planName != null && planName.toLowerCase().contains("semester")) ? "SEMESTER" : "ANNUAL";
+        long expiresAt = PlatformSyncHelper.computeExpiryMsForBillingCycle(now, inferredCycle);
+
         if (collegeId != null && !collegeId.isEmpty()) {
             Map<String, Object> colUpd = new HashMap<>();
             colUpd.put("active", true);
-            colUpd.put("subscriptionStatus", "ACTIVE");
+            colUpd.put("subscriptionStatus", "COLLEGE_ACTIVE");
             colUpd.put("planId", planId);
             colUpd.put("planName", planName);
+            colUpd.put("subscriptionPlanId", planId);
+            colUpd.put("subscriptionPlanName", planName);
+            colUpd.put("billingCycle", inferredCycle);
+            colUpd.put("subscriptionExpiresAt", expiresAt);
             colUpd.put("activatedAt", now);
             batch.set(FirebaseHelper.getCollegesRef().document(collegeId), colUpd, SetOptions.merge());
         }
@@ -311,7 +347,7 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
             usrUpd.put("approvalStatus", "approved");
             usrUpd.put("approvedByUid", verifierUid);
             usrUpd.put("approvedAt", now);
-            usrUpd.put("subscriptionStatus", "ACTIVE");
+            usrUpd.put("subscriptionStatus", "COLLEGE_ACTIVE");
             batch.set(FirebaseHelper.getUsersRef().document(adminUid), usrUpd, SetOptions.merge());
         }
 
@@ -323,9 +359,11 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
         subDoc.put("paymentId", paymentId);
         subDoc.put("planId", planId);
         subDoc.put("planName", planName);
+        subDoc.put("billingCycle", inferredCycle);
         subDoc.put("amountInr", amt != null ? amt : 0);
-        subDoc.put("status", "ACTIVE");
+        subDoc.put("status", "COLLEGE_ACTIVE");
         subDoc.put("activatedAt", now);
+        subDoc.put("expiresAt", expiresAt);
         subDoc.put("activatedByUid", verifierUid);
         subDoc.put("activatedByEmail", verifierEmail);
         batch.set(FirebaseHelper.getSubscriptionRecordsRef().document(subId), subDoc);
@@ -446,12 +484,22 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
         layout.setPadding(pad, pad / 2, pad, pad / 2);
 
         EditText etName = new EditText(this);
-        etName.setHint("Plan Name (e.g. Institutional Annual)");
+        etName.setHint("Plan Name (e.g. Institutional Annual Subscription)");
         layout.addView(etName);
 
-        EditText etCycle = new EditText(this);
-        etCycle.setHint("Billing Cycle (MONTHLY / SEMESTER / ANNUAL)");
-        layout.addView(etCycle);
+        String[] cycleValues = {"ANNUAL", "HALF_YEARLY", "QUARTERLY", "SEMESTER", "MONTHLY"};
+        String[] cycleLabels = {
+                "Annual Subscription (1 Year)",
+                "Half-Yearly (6 Months)",
+                "Quarterly (3 Months)",
+                "Per Semester (6 Months)",
+                "Monthly (1 Month)"
+        };
+        Spinner spCycle = new Spinner(this);
+        ArrayAdapter<String> cycleAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, cycleLabels);
+        cycleAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spCycle.setAdapter(cycleAdapter);
+        layout.addView(spCycle);
 
         EditText etAmount = new EditText(this);
         etAmount.setHint("Amount in INR (e.g. 9999)");
@@ -464,7 +512,13 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
 
         if (existing != null) {
             etName.setText(existing.getString("name"));
-            etCycle.setText(existing.getString("billingCycle"));
+            String exCycle = existing.getString("billingCycle");
+            for (int i = 0; i < cycleValues.length; i++) {
+                if (cycleValues[i].equalsIgnoreCase(exCycle)) {
+                    spCycle.setSelection(i);
+                    break;
+                }
+            }
             Double amt = existing.getDouble("amountInr");
             if (amt != null) etAmount.setText(String.valueOf(amt.longValue()));
             etDesc.setText(existing.getString("description"));
@@ -475,7 +529,7 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
                 .setView(layout)
                 .setPositiveButton("Save Plan", (d, w) -> {
                     String name = etName.getText().toString().trim();
-                    String cycle = etCycle.getText().toString().trim().toUpperCase();
+                    String cycle = cycleValues[spCycle.getSelectedItemPosition()];
                     String amtStr = etAmount.getText().toString().trim();
                     String desc = etDesc.getText().toString().trim();
                     if (name.isEmpty() || amtStr.isEmpty()) {
@@ -494,7 +548,7 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
                     Map<String, Object> plan = new HashMap<>();
                     plan.put("id", id);
                     plan.put("name", name);
-                    plan.put("billingCycle", cycle.isEmpty() ? "ANNUAL" : cycle);
+                    plan.put("billingCycle", cycle);
                     plan.put("amountInr", amount);
                     plan.put("description", desc);
                     plan.put("active", true);
@@ -503,9 +557,193 @@ public class OwnerPaymentVerificationActivity extends AppCompatActivity {
 
                     FirebaseHelper.getSubscriptionPlansRef().document(id).set(plan, SetOptions.merge())
                             .addOnSuccessListener(unused -> {
-                                Toast.makeText(this, "Plan saved.", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(this, "Plan saved (" + cycle + ").", Toast.LENGTH_SHORT).show();
                                 loadPlans();
                             });
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showShareOrExpiryDialog(DocumentSnapshot selectedPlanDoc) {
+        if (collegeDocs.isEmpty()) {
+            loadColleges();
+            Toast.makeText(this, "Loading registered colleges... Tap again in a moment.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ScrollView sv = new ScrollView(this);
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (18 * getResources().getDisplayMetrics().density);
+        layout.setPadding(pad, pad / 2, pad, pad / 2);
+        sv.addView(layout);
+
+        List<String> colNames = new ArrayList<>();
+        colNames.add("All Active Colleges");
+        for (DocumentSnapshot c : collegeDocs) {
+            String nm = c.getString("name");
+            String cd = c.getString("code");
+            colNames.add((nm != null ? nm : c.getId()) + (cd != null ? " (" + cd + ")" : ""));
+        }
+        Spinner spCollege = new Spinner(this);
+        ArrayAdapter<String> colAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, colNames);
+        colAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spCollege.setAdapter(colAdapter);
+        if (collegeDocs.size() == 1) spCollege.setSelection(1);
+        layout.addView(spCollege);
+
+        String[] cycleValues = {"ANNUAL", "HALF_YEARLY", "QUARTERLY", "SEMESTER", "MONTHLY"};
+        String[] cycleLabels = {
+                "Annual Subscription (365 Days)",
+                "Half-Yearly (180 Days)",
+                "Quarterly (90 Days)",
+                "Per Semester (180 Days)",
+                "Monthly (30 Days)"
+        };
+        Spinner spCycle = new Spinner(this);
+        ArrayAdapter<String> cycAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, cycleLabels);
+        cycAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spCycle.setAdapter(cycAdapter);
+        layout.addView(spCycle);
+
+        EditText etPlanName = new EditText(this);
+        etPlanName.setHint("Plan Name");
+        etPlanName.setText(selectedPlanDoc != null && selectedPlanDoc.getString("name") != null
+                ? selectedPlanDoc.getString("name")
+                : "Institutional Annual Subscription");
+        layout.addView(etPlanName);
+
+        EditText etAmount = new EditText(this);
+        etAmount.setHint("Amount (INR)");
+        etAmount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        Double exAmt = selectedPlanDoc != null ? selectedPlanDoc.getDouble("amountInr") : null;
+        etAmount.setText(exAmt != null ? String.valueOf(exAmt.longValue()) : "9999");
+        layout.addView(etAmount);
+
+        EditText etTitle = new EditText(this);
+        etTitle.setHint("Notice Title for College Admin");
+        etTitle.setText("Annual Subscription Plan & Renewal Status");
+        layout.addView(etTitle);
+
+        EditText etMessage = new EditText(this);
+        etMessage.setHint("Message for College Admin (e.g., Subscription is ending soon...)");
+        etMessage.setMinLines(3);
+        etMessage.setText("Your Annual Institutional Subscription details have been shared. Please review validity and renew before expiry (UPI: "
+                + PlatformSyncHelper.DEFAULT_UPI_ID + ").");
+        layout.addView(etMessage);
+
+        CheckBox cbEndingAlert = new CheckBox(this);
+        cbEndingAlert.setText("Mark as 'Subscription Ending Soon' alert");
+        cbEndingAlert.setOnCheckedChangeListener((btn, checked) -> {
+            if (checked) {
+                etTitle.setText("Annual Subscription Ending Soon — Renewal Required");
+                etMessage.setText("Notice: Your college Annual Subscription is ending soon. Please renew via CampusSchedulerAI (UPI: "
+                        + PlatformSyncHelper.DEFAULT_UPI_ID + ") to avoid service interruption.");
+            }
+        });
+        layout.addView(cbEndingAlert);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Share Subscription / Send Ending Notice")
+                .setView(sv)
+                .setPositiveButton("Share & Notify Admin", (d, w) -> {
+                    int cIdx = spCollege.getSelectedItemPosition();
+                    String cycle = cycleValues[spCycle.getSelectedItemPosition()];
+                    String pName = etPlanName.getText().toString().trim();
+                    String title = etTitle.getText().toString().trim();
+                    String msg = etMessage.getText().toString().trim();
+                    double amt = 0;
+                    try {
+                        amt = Double.parseDouble(etAmount.getText().toString().trim());
+                    } catch (Exception ignored) {}
+
+                    List<DocumentSnapshot> targets = new ArrayList<>();
+                    if (cIdx == 0) {
+                        targets.addAll(collegeDocs);
+                    } else if (cIdx - 1 < collegeDocs.size()) {
+                        targets.add(collegeDocs.get(cIdx - 1));
+                    }
+                    if (targets.isEmpty() || msg.isEmpty()) {
+                        Toast.makeText(this, "Target college and message are required.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    long now = System.currentTimeMillis();
+                    long expiresAt = PlatformSyncHelper.computeExpiryMsForBillingCycle(now, cycle);
+                    String actorUid = ownerUser != null && ownerUser.getUid() != null ? ownerUser.getUid() : "OFFICIAL_OWNER";
+                    String actorEmail = ownerUser != null && ownerUser.getEmail() != null ? ownerUser.getEmail() : "owner@campusscheduler.ai";
+                    String actorName = ownerUser != null && ownerUser.getName() != null ? ownerUser.getName() : "Official Owner";
+                    boolean isEnding = cbEndingAlert.isChecked();
+
+                    WriteBatch batch = FirebaseHelper.getFirestore().batch();
+                    for (DocumentSnapshot colDoc : targets) {
+                        String cid = colDoc.getId();
+                        String cName = colDoc.getString("name") != null ? colDoc.getString("name") : cid;
+                        String subId = "SUB_" + cid + "_" + now;
+
+                        Map<String, Object> subRec = new HashMap<>();
+                        subRec.put("id", subId);
+                        subRec.put("collegeId", cid);
+                        subRec.put("collegeName", cName);
+                        subRec.put("paymentId", "OWNER_SHARED_" + now);
+                        subRec.put("planId", selectedPlanDoc != null ? selectedPlanDoc.getId() : "");
+                        subRec.put("planName", pName.isEmpty() ? "Institutional Annual Subscription" : pName);
+                        subRec.put("billingCycle", cycle);
+                        subRec.put("amountInr", amt);
+                        subRec.put("status", "COLLEGE_ACTIVE");
+                        subRec.put("activatedAt", now);
+                        subRec.put("expiresAt", expiresAt);
+                        subRec.put("notes", msg);
+                        subRec.put("lastNotifiedAt", now);
+                        subRec.put("activatedByUid", actorUid);
+                        subRec.put("activatedByEmail", actorEmail);
+                        batch.set(FirebaseHelper.getSubscriptionRecordsRef().document(subId), subRec);
+
+                        Map<String, Object> colUpd = new HashMap<>();
+                        colUpd.put("active", true);
+                        colUpd.put("subscriptionStatus", "COLLEGE_ACTIVE");
+                        colUpd.put("subscriptionPlanName", pName.isEmpty() ? "Institutional Annual Subscription" : pName);
+                        colUpd.put("billingCycle", cycle);
+                        colUpd.put("subscriptionExpiresAt", expiresAt);
+                        colUpd.put("subscriptionNoticeTitle", title);
+                        colUpd.put("subscriptionNoticeMessage", msg);
+                        colUpd.put("subscriptionNoticeType", isEnding ? "SUBSCRIPTION_ENDING" : "SUBSCRIPTION_SHARED");
+                        colUpd.put("subscriptionNoticeAt", now);
+                        batch.set(FirebaseHelper.getCollegesRef().document(cid), colUpd, SetOptions.merge());
+
+                        String notifId = "NOTIF_SUB_" + cid + "_" + now;
+                        Map<String, Object> notif = new HashMap<>();
+                        notif.put("id", notifId);
+                        notif.put("collegeId", cid);
+                        notif.put("targetCollegeIds", Collections.singletonList(cid));
+                        notif.put("title", title);
+                        notif.put("message", msg);
+                        notif.put("type", isEnding ? "URGENT" : "IMPORTANT");
+                        notif.put("category", isEnding ? "URGENT" : "IMPORTANT");
+                        notif.put("recipientRole", "COLLEGE_ADMIN");
+                        notif.put("targetRoles", Collections.singletonList("COLLEGE_ADMIN"));
+                        notif.put("targetType", "SUBSCRIPTION");
+                        notif.put("targetId", subId);
+                        notif.put("targetRoute", "/admin");
+                        notif.put("senderRole", "OFFICIAL_OWNER");
+                        notif.put("senderName", actorName);
+                        notif.put("timestamp", String.valueOf(now));
+                        notif.put("createdAt", now);
+                        batch.set(FirebaseHelper.getNotificationsRef().document(notifId), notif);
+                    }
+
+                    batch.commit().addOnSuccessListener(unused -> {
+                        PlatformSyncHelper.writeAuditLog(
+                                "SHARE_SUBSCRIPTION_NOTICE",
+                                actorUid,
+                                actorEmail,
+                                "SUBSCRIPTION",
+                                "BULK_" + now,
+                                pName,
+                                title + " -> " + targets.size() + " college(s)"
+                        );
+                        Toast.makeText(this, "Shared & notified " + targets.size() + " College Admin(s)!", Toast.LENGTH_LONG).show();
+                    }).addOnFailureListener(e -> Toast.makeText(this, "Failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
                 })
                 .setNegativeButton("Cancel", null)
                 .show();

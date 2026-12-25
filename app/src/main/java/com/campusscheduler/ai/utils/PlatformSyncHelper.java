@@ -47,6 +47,15 @@ public class PlatformSyncHelper {
     public static final String DEFAULT_UPI_ID = "6363351710@ybl";
     public static final String DEFAULT_UPI_PAYEE = "CampusSchedulerAI";
 
+    public static long computeExpiryMsForBillingCycle(long activatedAt, String billingCycle) {
+        String c = billingCycle != null ? billingCycle.trim().toUpperCase(Locale.ROOT) : "ANNUAL";
+        long dayMs = 24L * 60L * 60L * 1000L;
+        if (c.contains("MONTH") && !c.contains("6") && !c.contains("HALF")) return activatedAt + 30L * dayMs;
+        if (c.contains("QUARTER") || c.contains("3")) return activatedAt + 90L * dayMs;
+        if (c.contains("HALF") || c.contains("SEMESTER") || c.contains("6")) return activatedAt + 180L * dayMs;
+        return activatedAt + 365L * dayMs;
+    }
+
     public static String normalizeRole(String role) {
         if (role == null) return "";
         String upper = role.trim().toUpperCase(Locale.ROOT);
@@ -414,6 +423,18 @@ public class PlatformSyncHelper {
                 cNotif.put("timestamp", String.valueOf(now));
                 cNotif.put("createdAt", now);
                 batch.set(FirebaseHelper.getNotificationsRef().document(nId), cNotif);
+
+                String upCat = category != null ? category.toUpperCase(Locale.ROOT) : "";
+                String lowTitle = title != null ? title.toLowerCase(Locale.ROOT) : "";
+                boolean isSubNotice = upCat.contains("SUBSCRIPTION") || lowTitle.contains("subscription") || lowTitle.contains("renewal");
+                if (isSubNotice && cleanRoles.contains("COLLEGE_ADMIN")) {
+                    Map<String, Object> colNotice = new HashMap<>();
+                    colNotice.put("subscriptionNoticeTitle", title);
+                    colNotice.put("subscriptionNoticeMessage", message);
+                    colNotice.put("subscriptionNoticeType", upCat.isEmpty() ? "SUBSCRIPTION_EXPIRING" : upCat);
+                    colNotice.put("subscriptionNoticeAt", now);
+                    batch.set(FirebaseHelper.getCollegesRef().document(cid), colNotice, SetOptions.merge());
+                }
             }
 
             batch.commit().addOnSuccessListener(unused -> {

@@ -50,7 +50,7 @@ public class PlatformUpdatesActivity extends AppCompatActivity {
 
     private User currentUser;
 
-    private static final String[] CATEGORIES = {"GENERAL", "IMPORTANT", "URGENT", "FEATURE", "MAINTENANCE"};
+    private static final String[] CATEGORIES = {"GENERAL", "IMPORTANT", "URGENT", "SUBSCRIPTION_EXPIRING", "FEATURE", "MAINTENANCE"};
     private static final String[] SCOPES = {"All Registered Colleges", "Specific College"};
     private static final String[] ROLE_PRESETS = {
             "All Users (Admins + Teachers + Students)",

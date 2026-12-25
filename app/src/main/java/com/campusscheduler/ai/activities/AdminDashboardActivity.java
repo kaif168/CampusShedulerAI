@@ -20,10 +20,14 @@ import com.campusscheduler.ai.models.User;
 import com.campusscheduler.ai.utils.CollegeIdentityHelper;
 import com.campusscheduler.ai.utils.FirebaseHelper;
 import com.campusscheduler.ai.utils.LocalAuthManager;
+import com.campusscheduler.ai.utils.PlatformSyncHelper;
 import com.campusscheduler.ai.utils.UIUtils;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.android.material.navigation.NavigationView;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.QuerySnapshot;
 
 public class AdminDashboardActivity extends AppCompatActivity
         implements NavigationView.OnNavigationItemSelectedListener {
@@ -43,6 +47,8 @@ public class AdminDashboardActivity extends AppCompatActivity
     private TextView tvInstitutionLocation;
     private TextView tvAdminIdentity;
     private TextView tvAdminStatusSummary;
+    private TextView tvAdminSubscriptionPlan;
+    private TextView tvAdminSubscriptionNotice;
 
     // 8 Live metric counter views
     private TextView tvCountDepartments;
@@ -133,6 +139,8 @@ public class AdminDashboardActivity extends AppCompatActivity
         tvInstitutionLocation = findViewById(R.id.tvInstitutionLocation);
         tvAdminIdentity = findViewById(R.id.tvAdminIdentity);
         tvAdminStatusSummary = findViewById(R.id.tvAdminStatusSummary);
+        tvAdminSubscriptionPlan = findViewById(R.id.tvAdminSubscriptionPlan);
+        tvAdminSubscriptionNotice = findViewById(R.id.tvAdminSubscriptionNotice);
 
         // Metric counter views
         tvCountDepartments = findViewById(R.id.tvCountDepartments);
@@ -244,6 +252,112 @@ public class AdminDashboardActivity extends AppCompatActivity
             }
 
             setupHeaderView();
+        });
+
+        loadAdminSubscriptionStatus(finalTargetCollegeId);
+    }
+
+    private void loadAdminSubscriptionStatus(String targetCollegeId) {
+        if (tvAdminSubscriptionPlan == null) return;
+        Task<DocumentSnapshot> colTask = FirebaseHelper.getCollegesRef().document(targetCollegeId).get();
+        Task<QuerySnapshot> subTask = FirebaseHelper.getSubscriptionRecordsRef().whereEqualTo("collegeId", targetCollegeId).get();
+        Task<QuerySnapshot> plansTask = FirebaseHelper.getSubscriptionPlansRef().whereEqualTo("active", true).get();
+
+        Tasks.whenAllComplete(colTask, subTask, plansTask).addOnSuccessListener(t -> {
+            String planName = null;
+            String billingCycle = "ANNUAL";
+            String status = "COLLEGE_ACTIVE";
+            long expiresAt = 0L;
+            String noticeTitle = null;
+            String noticeMsg = null;
+            double amountInr = 0;
+
+            if (colTask.isSuccessful() && colTask.getResult() != null && colTask.getResult().exists()) {
+                DocumentSnapshot colDoc = colTask.getResult();
+                planName = PlatformSyncHelper.safeString(colDoc, "subscriptionPlanName", "planName");
+                String cCycle = PlatformSyncHelper.safeString(colDoc, "billingCycle");
+                if (cCycle != null) billingCycle = cCycle;
+                String cStatus = PlatformSyncHelper.safeString(colDoc, "subscriptionStatus");
+                if (cStatus != null) status = cStatus;
+                expiresAt = PlatformSyncHelper.safeLong(colDoc, "subscriptionExpiresAt");
+                noticeTitle = PlatformSyncHelper.safeString(colDoc, "subscriptionNoticeTitle");
+                noticeMsg = PlatformSyncHelper.safeString(colDoc, "subscriptionNoticeMessage");
+            }
+
+            if (subTask.isSuccessful() && subTask.getResult() != null && !subTask.getResult().isEmpty()) {
+                DocumentSnapshot latest = null;
+                long latestAct = -1L;
+                for (DocumentSnapshot d : subTask.getResult().getDocuments()) {
+                    long act = PlatformSyncHelper.safeLong(d, "activatedAt");
+                    if (latest == null || act >= latestAct) {
+                        latest = d;
+                        latestAct = act;
+                    }
+                }
+                if (latest != null) {
+                    String sPlan = PlatformSyncHelper.safeString(latest, "planName");
+                    if (sPlan != null) planName = sPlan;
+                    String sCycle = PlatformSyncHelper.safeString(latest, "billingCycle");
+                    if (sCycle != null) billingCycle = sCycle;
+                    String sStatus = PlatformSyncHelper.safeString(latest, "status");
+                    if (sStatus != null) status = sStatus;
+                    long sExp = PlatformSyncHelper.safeLong(latest, "expiresAt");
+                    if (sExp > 0) expiresAt = sExp;
+                    Double amt = latest.getDouble("amountInr");
+                    if (amt != null) amountInr = amt;
+                    if (noticeMsg == null) noticeMsg = PlatformSyncHelper.safeString(latest, "notes");
+                }
+            }
+
+            StringBuilder plansSummary = new StringBuilder();
+            if (plansTask.isSuccessful() && plansTask.getResult() != null) {
+                for (DocumentSnapshot p : plansTask.getResult().getDocuments()) {
+                    String pNm = PlatformSyncHelper.safeString(p, "name");
+                    String pCyc = PlatformSyncHelper.safeString(p, "billingCycle");
+                    Double pAmt = p.getDouble("amountInr");
+                    if (pNm != null) {
+                        if (plansSummary.length() > 0) plansSummary.append(" | ");
+                        plansSummary.append(pNm)
+                                .append(" (").append(pCyc != null ? pCyc : "ANNUAL")
+                                .append(" • ₹").append(pAmt != null ? pAmt.longValue() : 0).append(")");
+                    }
+                    if (planName == null) {
+                        planName = pNm;
+                        if (pCyc != null) billingCycle = pCyc;
+                        if (pAmt != null) amountInr = pAmt;
+                    }
+                }
+            }
+
+            if (planName == null) planName = "Institutional Annual Subscription";
+            StringBuilder line = new StringBuilder();
+            line.append("Subscription: ").append(planName).append(" (").append(billingCycle).append(")");
+            if (amountInr > 0) line.append(" • ₹").append((long) amountInr);
+            line.append(" • ").append(status);
+            if (expiresAt > 0) {
+                long daysLeft = (long) Math.ceil((expiresAt - System.currentTimeMillis()) / (24.0 * 60 * 60 * 1000));
+                line.append("\nEnds On: ").append(PlatformSyncHelper.formatTimestamp(expiresAt))
+                        .append(daysLeft > 0 ? " (" + daysLeft + " days left)" : " (Expired)");
+            }
+            tvAdminSubscriptionPlan.setText(line.toString());
+
+            if (tvAdminSubscriptionNotice != null) {
+                StringBuilder nText = new StringBuilder();
+                if (noticeTitle != null || noticeMsg != null) {
+                    nText.append(noticeTitle != null ? noticeTitle : "Owner Notice").append(": ")
+                            .append(noticeMsg != null ? noticeMsg : "");
+                }
+                if (plansSummary.length() > 0) {
+                    if (nText.length() > 0) nText.append("\n");
+                    nText.append("Available Owner Plans: ").append(plansSummary);
+                }
+                if (nText.length() > 0) {
+                    tvAdminSubscriptionNotice.setVisibility(View.VISIBLE);
+                    tvAdminSubscriptionNotice.setText(nText.toString());
+                } else {
+                    tvAdminSubscriptionNotice.setVisibility(View.GONE);
+                }
+            }
         });
     }
 
